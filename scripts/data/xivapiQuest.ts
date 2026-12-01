@@ -7,7 +7,7 @@ export interface QuestPins {
   language: string;
 }
 
-async function requestSheetData(
+export async function requestSheetData(
   sheet: string,
   path: string,
   pins?: QuestPins,
@@ -26,7 +26,8 @@ async function requestSheetData(
   try {
     const response = await fetch(url, { signal: AbortSignal.timeout(30_000) });
     if (!response.ok) {
-      throw new Error(`HTTP ${response.status} ${response.statusText}`.trim());
+      const reason = (await response.text()).slice(0, 500);
+      throw new Error(`HTTP ${response.status} ${response.statusText}: ${reason}`);
     }
     data = await response.json();
   } catch (error) {

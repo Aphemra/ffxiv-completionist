@@ -113,7 +113,9 @@ npm run data -- patch:check "$patch_version" "$patch_schema"
 npm run data -- patch:apply "$patch_version" "$patch_schema"
 ```
 
-The check compares named Quest rows at the target pins with the catalog at each distinct bundled baseline. It reports added and removed row IDs, changes to prerequisite row IDs, and changes to how those prerequisites are combined. It also compares the currently tracked Bard and ARR quest names and levels, local collection order, and metadata.
+The check compares named Quest rows at the target pins with each distinct bundled baseline. It reports added and removed row IDs, prerequisite changes, and changes to how prerequisites are combined. It also compares tracked collection rows, their base rewards, order, and metadata.
+
+The drawer review flags upstream changes to item rewards, currency and reputation, direct unlocks, quest starts, class and job requirements, duty references, and Aether Current grants. It also flags missing reviewed entries. Drawer comparisons use the independent source pins in `details.json`, so applying a collection rebuild does not clear a pending drawer review. The reported fields are upstream inputs. Curated details and unlocks still need review before editing the drawer snapshot.
 
 Catalog discoveries identify tracked collections or suggest possible placement based on direct prerequisite links to tracked quests. Additions with no such links are marked unassigned. ARR route links and collection membership come from reviewed local definitions. Edit those definitions to incorporate approved discoveries, then run check again to review the resulting rebuild.
 

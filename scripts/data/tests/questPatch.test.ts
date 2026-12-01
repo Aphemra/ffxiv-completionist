@@ -355,7 +355,7 @@ test('a reviewed Bard rebuild survives an incomplete ARR batch and retries safel
   t.after(() => rm(sandbox, { recursive: true, force: true }));
 
   await mkdir(new URL('scripts/data/', sandbox), { recursive: true });
-  for (const filename of ['checkQuestPatch', 'questPatchReview', 'questCatalogDiff', 'xivapiQuest',
+  for (const filename of ['checkQuestPatch', 'questPatchReview', 'questCatalogDiff', 'questCurrentDiff', 'xivapiQuest',
     'fetchArrCollection', 'arrQuestGraph', 'fetchMsqCollection', 'msqDefinitions',
     'fetchQuestCollection', 'jobRoleDefinitions', 'classSideDefinitions', 'tradeQuestDefinitions', 'storyQuestDefinitions',
     'linkedQuestCollection']) {
@@ -369,6 +369,8 @@ test('a reviewed Bard rebuild survives an incomplete ARR batch and retries safel
   const bard = await readBundledCollection(bardFile);
   const arr = await readBundledCollection(arrFile);
   const snapshot = (file: string) => new URL(`src/data/quests/${file}`, sandbox);
+  const drawer = await readBundledCollection('details.json');
+  await writeFile(snapshot('details.json'), drawer);
   await writeFile(snapshot(bardFile), bard);
   await writeFile(snapshot(arrFile), arr);
   const collections = [
@@ -389,11 +391,20 @@ test('a reviewed Bard rebuild survives an incomplete ARR batch and retries safel
   let levelIncrease = 1;
   let msqGilIncrease = 0;
   let failArr = false;
+  let changeDrawerSources = false;
 
   t.mock.method(globalThis, 'fetch', async (url: URL) => {
     const params = url.searchParams;
     const version = params.get('version') ?? target.version;
     const schema = params.get('schema') ?? target.schema;
+    if (url.pathname.endsWith('/AetherCurrentCompFlgSet')) {
+      return Response.json({ version, schema, rows: [{ fields: {
+        Territory: { fields: { PlaceName: { fields: { Name: 'Test zone' } } } },
+        AetherCurrents: [{ row_id: 1, fields: {
+          'Quest@as(raw)': changeDrawerSources && version === target.version ? changedMsqRow : changedRow,
+        } }],
+      } }] });
+    }
     if (url.pathname.endsWith('/ParamGrow')) {
       const levels = [...new Set(quests.flatMap(({ level }) => [level, level + 1, level + 2]))];
       const rows = levels.map((row_id) => ({
@@ -405,7 +416,11 @@ test('a reviewed Bard rebuild survives an incomplete ARR batch and retries safel
     const rows = ids === null
       ? quests.filter(({ rowId }) => rowId > Number(params.get('after'))).map((quest) => ({
         row_id: quest.rowId,
-        fields: { Name: quest.name, 'PreviousQuest@as(raw)': [], PreviousQuestJoin: 1 },
+        fields: {
+          Name: quest.name, 'PreviousQuest@as(raw)': [], PreviousQuestJoin: 1,
+          ...(changeDrawerSources && version === target.version && quest.rowId === changedMsqRow
+            ? { ItemCountReward: [2], IssuerStart: { value: 123 } } : {}),
+        },
       }))
       : ids.split(',').map(Number).map((id) => {
         const quest = byId.get(id);
@@ -449,13 +464,19 @@ test('a reviewed Bard rebuild survives an incomplete ARR batch and retries safel
   assert.match(await run(false), /0 collection\(s\) would be rebuilt/);
 
   const updatedBard = await readFile(snapshot(bardFile), 'utf8');
+  changeDrawerSources = true;
   msqGilIncrease = 1;
   const rewardReview = await run(false);
   assert.match(rewardReview, /1 collection\(s\) would be rebuilt/);
   assert.match(rewardReview, new RegExp(`Changed row ${changedMsqRow}: rewards:`));
+  assert.match(rewardReview, new RegExp(`Row ${changedMsqRow} .*Item rewards; Quest start; Aether Currents`));
   assert.match(await run(true), /1 collection\(s\) rebuilt/);
   const updatedMsq = JSON.parse(await readFile(snapshot(msqPatch.filename), 'utf8'));
   assert.equal(updatedMsq.quests[0].rewards.gil, byId.get(changedMsqRow)!.rewards.gil + 1);
   assert.equal(await readFile(snapshot(bardFile), 'utf8'), updatedBard);
   assert.equal(await readFile(snapshot(arrFile), 'utf8'), arr);
+  assert.equal(await readFile(snapshot('details.json'), 'utf8'), drawer);
+  const followingReview = await run(false);
+  assert.match(followingReview, /0 collection\(s\) would be rebuilt/);
+  assert.match(followingReview, new RegExp(`Row ${changedMsqRow} .*Item rewards; Quest start; Aether Currents`));
 });

@@ -3,7 +3,8 @@ import { arrQuestGraph } from './arrQuestGraph.js';
 import { arrCollectionFile, buildArrCollection } from './fetchArrCollection.js';
 import { questCollections } from './fetchQuestCollection.js';
 import { readQuestData, type QuestPins } from './xivapiQuest.js';
-import { diffQuestCatalog, fetchQuestCatalog } from './questCatalogDiff.js';
+import { changedQuestDetailGroups, diffQuestCatalog, fetchQuestCatalog } from './questCatalogDiff.js';
+import { fetchQuestCurrents } from './questCurrentDiff.js';
 import { msqCollections } from './fetchMsqCollection.js';
 
 const collections = [
@@ -28,7 +29,29 @@ export async function planQuestPatch(pins: QuestPins) {
   const snapshots = await Promise.all(collections.map(async ({ filename, build, rowIds }) => ({
     filename, build, rowIds, before: await readQuestData<Awaited<ReturnType<typeof build>>>(filename),
   })));
-  const targetCatalog = await loadCatalog(pins);
+  const detailSnapshot = await readQuestData<{
+    sources: {
+      aetherCurrents: QuestPins;
+      currencyAndReputation: QuestPins;
+      reviewedDetails: { defaultPins: QuestPins; overrides: { pins: QuestPins; collectionIds: string[] }[] };
+    };
+    byRowId: Record<string, unknown>;
+  }>('details.json');
+  const { defaultPins, overrides } = detailSnapshot.sources.reviewedDetails;
+  const detailPinsByCollection = new Map(overrides.flatMap(({ pins, collectionIds }) =>
+    collectionIds.map((id) => [id, pins] as const),
+  ));
+  const currentPins = detailSnapshot.sources.aetherCurrents;
+  const sameCurrentPins = currentPins.version === pins.version && currentPins.schema === pins.schema &&
+    currentPins.language === pins.language;
+  const targetCurrentRequest = fetchQuestCurrents(pins);
+  const [targetCatalog, currencyCatalog, targetCurrents, previousCurrents] = await Promise.all([
+    loadCatalog(pins), loadCatalog(detailSnapshot.sources.currencyAndReputation), targetCurrentRequest,
+    sameCurrentPins ? targetCurrentRequest : fetchQuestCurrents(currentPins),
+    Promise.all(snapshots.flatMap(({ before }) => [
+      loadCatalog(before.source), loadCatalog(detailPinsByCollection.get(before.id) ?? defaultPins),
+    ])),
+  ]);
   const owners = new Map<number, Set<string>>();
   const dependentOwners = new Map<number, Set<string>>();
   for (const { before } of snapshots) {
@@ -42,13 +65,14 @@ export async function planQuestPatch(pins: QuestPins) {
     }
   }
   const reportedBaselines = new Set<string>();
+  const detailWarnings: string[] = [];
 
   for (const { filename, build, rowIds, before } of snapshots) {
     const { version, schema, language } = before.source;
     const baseline = JSON.stringify([version, schema, language]);
+    const baselineCatalog = await loadCatalog(before.source);
     if (!reportedBaselines.has(baseline)) {
       report.push(`Quest catalog (${version}, ${schema}):`);
-      const baselineCatalog = await loadCatalog(before.source);
       report.push(diffQuestCatalog(baselineCatalog, targetCatalog, (rowId, kind) => {
         const tracked = owners.get(rowId);
         if (tracked?.size) {
@@ -65,6 +89,27 @@ export async function planQuestPatch(pins: QuestPins) {
           : ' — unassigned (review required)';
       }));
       reportedBaselines.add(baseline);
+    }
+    const reviewedCatalog = await loadCatalog(detailPinsByCollection.get(before.id) ?? defaultPins);
+    for (const rowId of rowIds) {
+      const previous = reviewedCatalog.get(rowId);
+      const target = targetCatalog.get(rowId);
+      const groups = previous && target
+        ? changedQuestDetailGroups(previous, target, currencyCatalog.get(rowId))
+        : [];
+      if (previous && target && (previous.prerequisiteJoin !== target.prerequisiteJoin ||
+          !isDeepStrictEqual(previous.prerequisites, target.prerequisites))) {
+        groups.push('Prerequisites');
+      }
+      const oldCurrents = previousCurrents.get(rowId) ?? [];
+      const newCurrents = targetCurrents.get(rowId) ?? [];
+      if (!isDeepStrictEqual(oldCurrents, newCurrents)) {
+        groups.push(`Aether Currents: ${oldCurrents.join(', ') || 'none'} -> ${newCurrents.join(', ') || 'none'}`);
+      }
+      if (!detailSnapshot.byRowId[rowId]) groups.push('Missing reviewed drawer entry');
+      if (!previous && target) groups.push('Missing baseline source');
+      if (previous && !target) groups.push('Quest source removed');
+      if (groups.length) detailWarnings.push(`  Row ${rowId} (${before.title}): ${groups.join('; ')}`);
     }
     const missing = rowIds.filter((rowId) => !targetCatalog.has(rowId));
     if (missing.length) {
@@ -108,5 +153,9 @@ export async function planQuestPatch(pins: QuestPins) {
     updates.push({ filename, data: after });
   }
 
-  return { updates, report, baselines: snapshots.map(({ before }) => before) };
+  report.push('Quest drawer source review:', ...(
+    detailWarnings.length ? detailWarnings : ['  No tracked drawer source changes.']
+  ));
+  if (detailWarnings.length) report.push('  Review these sources before updating details.json.');
+  return { updates, report, baselines: snapshots.map(({ before }) => before), detailSnapshot };
 }
