@@ -7,12 +7,14 @@ export interface QuestPins {
   language: string;
 }
 
-export async function requestQuestData(path: string, pins: QuestPins, rowIds?: string) {
+export async function requestQuestData(path: string, pins?: QuestPins, rowIds?: string) {
   const url = new URL(`https://v2.xivapi.com/api/sheet/Quest${path}`);
   url.search = new URLSearchParams({
+    language: 'en',
     ...pins,
     fields: 'Name,ClassJobLevel',
     ...(rowIds ? { rows: rowIds } : {}),
+    ...(!pins ? { limit: '1' } : {}),
   }).toString();
 
   let data: unknown;
@@ -29,13 +31,19 @@ export async function requestQuestData(path: string, pins: QuestPins, rowIds?: s
 
   if (
     typeof data !== 'object' || data === null ||
-    !('version' in data) || data.version !== pins.version ||
-    !('schema' in data) || data.schema !== pins.schema
+    !('version' in data) || typeof data.version !== 'string' || !data.version.trim() ||
+    !('schema' in data) || typeof data.schema !== 'string' || !data.schema.trim() ||
+    (pins && (data.version !== pins.version || data.schema !== pins.schema))
   ) {
     throw new Error('XIVAPI returned an unexpected game version or schema.');
   }
 
-  return data;
+  return { ...data, version: data.version, schema: data.schema };
+}
+
+export async function resolveQuestPins(): Promise<QuestPins> {
+  const { version, schema } = await requestQuestData('');
+  return { version, schema, language: 'en' };
 }
 
 export function normalizeQuest(row: unknown, rowId: number) {
@@ -82,10 +90,13 @@ export async function fetchQuestRows(rowIds: readonly number[], pins: QuestPins)
 }
 
 export async function writeQuestData(filename: string, data: unknown) {
-  const file = new URL(filename, outputDirectory);
-  const temporaryFile = new URL(`.${filename}-${randomUUID()}.tmp`, outputDirectory);
-
   await mkdir(outputDirectory, { recursive: true });
+  await writeJsonAtomically(new URL(filename, outputDirectory), data);
+}
+
+export async function writeJsonAtomically(file: URL, data: unknown) {
+  const temporaryFile = new URL(file);
+  temporaryFile.pathname += `-${randomUUID()}.tmp`;
   try {
     await writeFile(temporaryFile, `${JSON.stringify(data, null, 2)}\n`, 'utf8');
     await rename(temporaryFile, file);

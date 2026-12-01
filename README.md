@@ -55,7 +55,14 @@ The importer uses the reviewed patch 2.0 quest links and replaces the snapshot a
 
 ## Patch comparison
 
-Supply the canonical XIVAPI game-version and schema pins for the patch. Compare first, then apply the same pins:
+Check the latest XIVAPI snapshot, review the report, then apply its pins:
+
+```bash
+npm run data -- patch:check
+npm run data -- patch:apply
+```
+
+The last successful check saves its exact version and schema in a local, Git-ignored file. Apply rechecks the collections at those pins. For a specific snapshot, pass both canonical pins explicitly:
 
 ```bash
 npm run data -- patch:check "$patch_version" "$patch_schema"

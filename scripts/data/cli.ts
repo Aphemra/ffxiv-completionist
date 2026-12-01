@@ -2,7 +2,7 @@ import { argv, stderr, stdout } from 'node:process';
 import { fetchQuestPreview } from './fetchQuestPreview.js';
 import { fetchBardCollection } from './fetchBardCollection.js';
 import { fetchArrCollection } from './fetchArrCollection.js';
-import { checkQuestPatch } from './checkQuestPatch.js';
+import { runQuestPatch } from './questPatchReview.js';
 
 const help = `FFXIV Completionist data CLI
 
@@ -12,8 +12,8 @@ Commands:
   fetch:quest  Refresh the pinned quest preview from XIVAPI.
   fetch:bard   Refresh the pinned Bard quest collection from XIVAPI.
   fetch:arr    Refresh the pinned A Realm Reborn 2.0 MSQ from XIVAPI.
-  patch:check <version> <schema>  Report affected quest collections.
-  patch:apply <version> <schema>  Rebuild affected quest collections.
+  patch:check [<version> <schema>]  Review the latest or a specific XIVAPI snapshot.
+  patch:apply [<version> <schema>]  Rebuild using reviewed or explicit pins.
 
 Options:
   -h, --help  Show this help message.
@@ -27,10 +27,13 @@ if (args.length === 0 || (args.length === 1 && ['-h', '--help'].includes(command
   stdout.write(help);
 } else if (command === 'patch:check' || command === 'patch:apply') {
   try {
-    if (args.length !== 3 || !version.trim() || !schema.trim() || version.startsWith('-') || schema.startsWith('-')) {
-      throw new Error(`Usage: npm run data -- ${command} <version> <schema>`);
+    if (args.length !== 1 && (
+      args.length !== 3 || !version.trim() || !schema.trim() || version.startsWith('-') || schema.startsWith('-')
+    )) {
+      throw new Error(`Usage: npm run data -- ${command} [<version> <schema>]`);
     }
-    const report = await checkQuestPatch({ version, schema, language: 'en' }, command === 'patch:apply');
+    const pins = args.length === 3 ? { version, schema, language: 'en' } : undefined;
+    const report = await runQuestPatch(command === 'patch:apply', pins);
     stdout.write(`${report}\n`);
   } catch (error) {
     stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
