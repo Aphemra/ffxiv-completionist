@@ -24,6 +24,8 @@ Check off quests in any collection. Progress is saved in the current browser by 
 
 Quest snapshots live under `src/data/quests/`. Progress is stored separately from the bundled catalog.
 
+`src/data/quests/details.json` holds reviewed item rewards, reward choices, and unlocks keyed by quest row ID. Aether Current rewards include the zone they apply to and the source pins are recorded in the file. Item-granted unlocks can reference the corresponding reward item so the details view can display it once. The regular collection refresh updates gil and EXP; updates to reviewed details are maintained separately.
+
 Quest lists show gil and base EXP as separate values. Imports calculate base EXP at the quest's listed level using its XIVAPI EXP factor and the pinned `ParamGrow` table. Character-specific scaling and bonuses can change what the game awards.
 
 ## Job and role quests

@@ -31,6 +31,11 @@ async function readBundledCollection(filename: string) {
   return readFile(new URL(`src/data/quests/${filename}`, root), 'utf8');
 }
 
+async function questCollectionFolders() {
+  const entries = await readdir(new URL('src/data/quests/', root), { withFileTypes: true });
+  return entries.filter((entry) => entry.isDirectory()).map(({ name }) => name);
+}
+
 test('quest progress persists by row ID and stays separate from legacy or invalid keys', () => {
   const values = new Map([
     ['ffxiv-completionist:quest:65564', '1'],
@@ -207,7 +212,7 @@ test('crafting, gathering, and deliveries keep distinct rows and shared questlin
 test('the bundled catalog covers every reviewed collection with unique quest row IDs', async () => {
   const expected = [arrFile, ...msqCollections.map(({ filename }) => filename),
     ...questCollections.map(({ filename }) => filename)];
-  const folders = await readdir(new URL('src/data/quests/', root));
+  const folders = await questCollectionFolders();
   const actual = (await Promise.all(folders.map(async (folder) =>
     (await readdir(new URL(`src/data/quests/${folder}/`, root))).map((file) => `${folder}/${file}`),
   ))).flat();
@@ -241,6 +246,29 @@ test('the bundled catalog covers every reviewed collection with unique quest row
   }
   assert.equal(seen.size, 5184);
   assert.deepEqual([...linked].filter((rowId) => !seen.has(rowId)), []);
+
+  const { byRowId } = JSON.parse(await readBundledCollection('details.json')) as {
+    byRowId: Record<string, {
+      items?: { itemId: string }[];
+      choices?: { itemId: string }[];
+      unlocks?: { id: string; type: string; zone?: string; rewardItemId?: string }[];
+    }>;
+  };
+  const currents = new Set<string>();
+  for (const [rowId, { items, choices, unlocks = [] }] of Object.entries(byRowId)) {
+    assert.ok(seen.has(Number(rowId)), `Quest details reference missing row ${rowId}`);
+    assert.ok(items?.length || choices?.length || unlocks.length, `Empty details for row ${rowId}`);
+    assert.equal(new Set(unlocks.map(({ id }) => id)).size, unlocks.length, rowId);
+    const rewardIds = new Set([...(items ?? []), ...(choices ?? [])].map(({ itemId }) => itemId));
+    for (const { id, type, zone, rewardItemId } of unlocks) {
+      if (rewardItemId) assert.ok(rewardIds.has(rewardItemId), rowId);
+      if (type === 'aether-current') {
+        assert.ok(zone && !currents.has(id), id);
+        currents.add(id);
+      }
+    }
+  }
+  assert.equal(currents.size, 151);
 });
 
 test('a reviewed Bard rebuild survives an incomplete ARR batch and retries safely', async (t) => {
@@ -259,7 +287,7 @@ test('a reviewed Bard rebuild survives an incomplete ARR batch and retries safel
     await cp(new URL(`scripts/data/${filename}.ts`, root), new URL(`scripts/data/${filename}.ts`, sandbox));
   }
   await writeFile(new URL('package.json', sandbox), '{"type":"module"}');
-  for (const folder of await readdir(new URL('src/data/quests/', root))) {
+  for (const folder of await questCollectionFolders()) {
     await mkdir(new URL(`src/data/quests/${folder}/`, sandbox), { recursive: true });
   }
 
