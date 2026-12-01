@@ -5,7 +5,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import test from 'node:test';
 import type { runQuestPatch } from '../questPatchReview.js';
 import { msqCollections } from '../fetchMsqCollection.js';
-import { classSideCollections, jobRoleCollections, questCollections, tradeQuestCollections } from '../fetchQuestCollection.js';
+import { classSideCollections, jobRoleCollections, questCollections, storyQuestCollections, tradeQuestCollections } from '../fetchQuestCollection.js';
 import { arrCollectionFile } from '../fetchArrCollection.js';
 import { normalizeQuest } from '../xivapiQuest.js';
 
@@ -28,8 +28,10 @@ async function readBundledCollection(filename: string) {
 }
 
 test('the XIVAPI quest-name icon is removed from the display name', () => {
-  const row = { row_id: 1, fields: { Name: '\uE0BE A Quest', ClassJobLevel: [20] } };
-  assert.deepEqual(normalizeQuest(row, 1), { rowId: 1, name: 'A Quest', level: 20 });
+  for (const icon of ['\uE0BE', '\uE0BF']) {
+    const row = { row_id: 1, fields: { Name: `${icon} A Quest`, ClassJobLevel: [20] } };
+    assert.deepEqual(normalizeQuest(row, 1), { rowId: 1, name: 'A Quest', level: 20 });
+  }
 });
 
 test('all reviewed MSQ patches have unique quest coverage and valid links', async () => {
@@ -174,6 +176,43 @@ test('crafting, gathering, and deliveries keep distinct rows and shared questlin
   assert.equal(seen.size, 3609);
 });
 
+test('the bundled catalog covers every reviewed collection with unique quest row IDs', async () => {
+  const expected = [arrFile, ...msqCollections.map(({ filename }) => filename),
+    ...questCollections.map(({ filename }) => filename)];
+  const folders = await readdir(new URL('src/data/', root));
+  const actual = (await Promise.all(folders.map(async (folder) =>
+    (await readdir(new URL(`src/data/${folder}/`, root))).map((file) => `${folder}/${file}`),
+  ))).flat();
+  assert.deepEqual(actual.sort(), expected.sort());
+  assert.equal(new Set(expected).size, 255);
+  assert.equal(storyQuestCollections.length, 91);
+
+  const seen = new Set<number>();
+  const linked = new Set<number>();
+  for (const filename of expected) {
+    const snapshot = JSON.parse(await readBundledCollection(filename)) as {
+      quests: QuestRow[];
+      questlines?: { rowIds: number[] }[];
+    };
+    const rowIds = snapshot.quests.map(({ rowId }) => rowId);
+    const definition = storyQuestCollections.find((collection) => collection.filename === filename);
+    if (definition) assert.deepEqual(rowIds, definition.rowIds, filename);
+    const members = new Set(rowIds);
+    for (const questline of snapshot.questlines ?? []) {
+      assert.ok(questline.rowIds.every((id) => members.has(id)), filename);
+    }
+    for (const rowId of rowIds) {
+      assert.ok(!seen.has(rowId), `Repeated catalog quest row ${rowId}`);
+      seen.add(rowId);
+    }
+    for (const { previousRowIds, nextRowIds } of snapshot.quests) {
+      for (const link of [...previousRowIds ?? [], ...nextRowIds ?? []]) linked.add(link);
+    }
+  }
+  assert.equal(seen.size, 5184);
+  assert.deepEqual([...linked].filter((rowId) => !seen.has(rowId)), []);
+});
+
 test('a reviewed Bard rebuild survives an incomplete ARR batch and retries safely', async (t) => {
   // Isolate snapshot and review writes from the working tree.
   const prefix = fileURLToPath(new URL('node_modules/quest-patch-test-', root));
@@ -185,12 +224,12 @@ test('a reviewed Bard rebuild survives an incomplete ARR batch and retries safel
   await mkdir(new URL('scripts/data/', sandbox), { recursive: true });
   for (const filename of ['checkQuestPatch', 'questPatchReview', 'questCatalogDiff', 'xivapiQuest',
     'fetchArrCollection', 'arrQuestGraph', 'fetchMsqCollection', 'msqDefinitions',
-    'fetchQuestCollection', 'jobRoleDefinitions', 'classSideDefinitions', 'tradeQuestDefinitions',
+    'fetchQuestCollection', 'jobRoleDefinitions', 'classSideDefinitions', 'tradeQuestDefinitions', 'storyQuestDefinitions',
     'linkedQuestCollection']) {
     await cp(new URL(`scripts/data/${filename}.ts`, root), new URL(`scripts/data/${filename}.ts`, sandbox));
   }
   await writeFile(new URL('package.json', sandbox), '{"type":"module"}');
-  for (const folder of ['msq', 'jobs', 'roles', 'classes', 'side', 'crafting', 'gathering', 'deliveries']) {
+  for (const folder of await readdir(new URL('src/data/', root))) {
     await mkdir(new URL(`src/data/${folder}/`, sandbox), { recursive: true });
   }
 

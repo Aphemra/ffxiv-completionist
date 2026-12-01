@@ -68,7 +68,7 @@ export function normalizeQuest(row: unknown, rowId: number) {
   const level: unknown = Array.isArray(levels) ? levels[0] : undefined;
 
   // XIVAPI includes an in-game icon before some quest names.
-  const displayName = typeof name === 'string' ? name.trim().replace(/^\uE0BE\s*/, '') : '';
+  const displayName = typeof name === 'string' ? name.trim().replace(/^[\uE0BE\uE0BF]\s*/, '') : '';
   if (!displayName) {
     throw new Error('The XIVAPI quest row is missing its name.');
   }

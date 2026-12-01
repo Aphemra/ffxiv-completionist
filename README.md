@@ -50,6 +50,18 @@ npm run data -- fetch:gathering fisher
 npm run data -- fetch:delivery studium-shared
 ```
 
+## Relics, allied societies, and side stories
+
+Snapshots live under `src/data/relics/`, `src/data/societies/`, and `src/data/side-stories/`. These collections retain reviewed links, plus seasonal and repeatable quest flags where applicable.
+
+```bash
+npm run data -- fetch:relic zodiac-weapons
+npm run data -- fetch:society sylph
+npm run data -- fetch:side-story crystal-tower
+```
+
+`npm run test:data` also checks catalog coverage and duplicate quest row IDs across all bundled collections.
+
 ## A Realm Reborn 2.0 main scenario
 
 Choose a starting city to see its opening quests and the quests reachable afterward.

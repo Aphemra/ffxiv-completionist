@@ -19,6 +19,9 @@ Commands:
   fetch:crafting <slug>   Refresh one crafting quest collection.
   fetch:gathering <slug>  Refresh one gathering quest collection.
   fetch:delivery <slug>   Refresh one delivery quest collection.
+  fetch:relic <slug>      Refresh one relic quest collection.
+  fetch:society <slug>    Refresh one allied society quest collection.
+  fetch:side-story <slug> Refresh one side-story quest collection.
   patch:check [<version> <schema>]  Review the latest or a specific XIVAPI snapshot.
   patch:apply [<version> <schema>]  Rebuild using reviewed or explicit pins.
 
@@ -32,6 +35,7 @@ const [command, version, schema] = args;
 const collectionCommands = new Map<string, Parameters<typeof fetchQuestCollection>[0]>([
   ['fetch:job', 'job'], ['fetch:role', 'role'], ['fetch:class', 'class'], ['fetch:side', 'side'],
   ['fetch:crafting', 'crafting'], ['fetch:gathering', 'gathering'], ['fetch:delivery', 'delivery'],
+  ['fetch:relic', 'relic'], ['fetch:society', 'society'], ['fetch:side-story', 'side-story'],
 ]);
 const collectionCategory = collectionCommands.get(command);
 

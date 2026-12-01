@@ -1,13 +1,14 @@
-import { lazy, Suspense, useState } from 'react';
+import { lazy, useState } from 'react';
 import arr from './data/msq/2.0.json';
+import { DeferredQuestPanel } from './DeferredQuestPanel';
 import { DisciplineQuestCollections } from './DisciplineQuestCollections';
 import { MsqCollections } from './MsqCollections';
 
 const SideQuestCollections = lazy(() => import('./SideQuestCollections'));
+const StoryQuestCollections = lazy(() => import('./StoryQuestCollections'));
 
 export function App() {
   const [startingCity, setStartingCity] = useState('');
-  const [sideQuestsOpened, setSideQuestsOpened] = useState(false);
   const arrQuests = arr.quests.filter((quest) => quest.startingCities.includes(startingCity));
 
   return (
@@ -34,16 +35,10 @@ export function App() {
       </details>
       <MsqCollections />
       <DisciplineQuestCollections />
-      <details className="quest-preview" onToggle={(event) => {
-        if (event.currentTarget.open) setSideQuestsOpened(true);
-      }}>
-        <summary>Side quests</summary>
-        {sideQuestsOpened && (
-          <Suspense fallback={<p>Loading side quests…</p>}>
-            <SideQuestCollections />
-          </Suspense>
-        )}
-      </details>
+      <DeferredQuestPanel title="Side quests"><SideQuestCollections /></DeferredQuestPanel>
+      <DeferredQuestPanel title="Relics"><StoryQuestCollections category="relics" /></DeferredQuestPanel>
+      <DeferredQuestPanel title="Allied societies"><StoryQuestCollections category="societies" /></DeferredQuestPanel>
+      <DeferredQuestPanel title="Side stories"><StoryQuestCollections category="side-stories" /></DeferredQuestPanel>
     </main>
   );
 }

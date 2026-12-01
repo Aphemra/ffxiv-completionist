@@ -8,6 +8,8 @@ export type LinkedQuestRow = readonly [
     expansion?: string;
     startingZone?: string;
     featureQuest?: boolean;
+    repeatable?: boolean;
+    seasonal?: boolean;
   },
 ];
 
