@@ -9,6 +9,7 @@ import { classSideCollections, jobRoleCollections, questCollections, storyQuestC
 import { arrCollectionFile } from '../fetchArrCollection.js';
 import { normalizeQuest } from '../xivapiQuest.js';
 import { buildQuestIndex } from '../../../src/questIndex.js';
+import { buildQuestSearch } from '../../../src/questSearchIndex.js';
 import {
   questCompletionPrefix, readQuestProgress, writeQuestCompletion,
 } from '../../../src/questProgressStorage.js';
@@ -31,6 +32,26 @@ const target = { version: 'test-patch', schema: 'test-schema', language: 'en' };
 async function readBundledCollection(filename: string) {
   return readFile(new URL(`src/data/quests/${filename}`, root), 'utf8');
 }
+
+test('quest search matches normalized names and distinguishes starting routes', () => {
+  const row = { level: 1, rewards: { gil: 0, experience: 0 } };
+  const search = buildQuestSearch(buildQuestIndex([{
+    id: 'arr',
+    title: 'ARR MSQ',
+    category: 'msq',
+    quests: [
+      { ...row, rowId: 1, name: 'Close to Home Again' },
+      { ...row, rowId: 2, name: 'Close to Home', startingCities: ['Gridania'] },
+      { ...row, rowId: 3, name: 'Close to Home', startingCities: ['Limsa Lominsa'] },
+      { ...row, rowId: 4, name: 'A Café’s Secret' },
+    ],
+  }]));
+  assert.deepEqual(search.search(' CLOSE-to home ').map(({ rowId }) => rowId), [2, 3, 1]);
+  assert.equal(search.search("cafe's secret")[0].rowId, 4);
+  assert.match(search.labels.get(2) ?? '', /Gridania/);
+  assert.match(search.labels.get(3) ?? '', /Limsa Lominsa/);
+  assert.deepEqual(search.search('...'), []);
+});
 
 test('the quest index tracks shared rows and ordered questline membership', () => {
   const quest = { rowId: 1, name: 'Quest', level: 1, rewards: { gil: 0, experience: 0 } };

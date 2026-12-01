@@ -24,7 +24,10 @@ export function loadQuestCategory(category: string) {
     Object.entries(otherSnapshots)
       .filter(([path]) => path.startsWith(prefix))
       .map(async ([, load]) => ({ ...await load(), category })),
-  ).then(buildQuestIndex);
+  ).then(buildQuestIndex).catch((error) => {
+    categoryIndexes.delete(category);
+    throw error;
+  });
   categoryIndexes.set(category, pending);
   return pending;
 }

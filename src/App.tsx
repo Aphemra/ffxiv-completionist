@@ -5,6 +5,7 @@ import { DeferredQuestPanel } from './DeferredQuestPanel';
 import { MsqCollections } from './MsqCollections';
 import { QuestList } from './QuestList';
 import { QuestProgressProvider } from './QuestProgress';
+import { QuestSearch } from './QuestSearch';
 
 const SideQuestCollections = lazy(() => import('./SideQuestCollections'));
 const StoryQuestCollections = lazy(() => import('./StoryQuestCollections'));
@@ -33,6 +34,7 @@ function QuestBrowser() {
   return (
     <main>
       <h1>FFXIV Completionist</h1>
+      <QuestSearch />
       <details className="quest-preview">
         <summary>{arrCollection.title} ({arrCollection.quests.length})</summary>
         <p>
