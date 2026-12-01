@@ -1,5 +1,6 @@
 import { QuestRewardBadges, useQuestDetails } from './QuestDetails';
 import { useQuestProgress } from './QuestProgress';
+import { useIncompleteOnly } from './QuestBrowseProgress';
 
 import type { QuestListRow } from './questIndex';
 
@@ -12,13 +13,16 @@ export function QuestList({ quests, showStartingZone = false, contextByRowId }: 
 }) {
   const { completed, setComplete } = useQuestProgress();
   const { open } = useQuestDetails();
+  const incompleteOnly = useIncompleteOnly();
   const done = quests.filter(({ rowId }) => completed.has(rowId)).length;
+  const visibleQuests = incompleteOnly ? quests.filter(({ rowId }) => !completed.has(rowId)) : quests;
 
   return (
     <>
       <p className="quest-progress-count">{done} of {quests.length} complete</p>
+      {incompleteOnly && !visibleQuests.length && <p>No incomplete quests in this collection.</p>}
       <ol className="quest-list">
-        {quests.map((quest) => {
+        {visibleQuests.map((quest) => {
           const { rowId, name, level, facets } = quest;
           return (
             <li key={rowId}>
