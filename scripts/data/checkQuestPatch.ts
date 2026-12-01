@@ -2,6 +2,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { buildArrCollection } from './fetchArrCollection.js';
 import { buildBardCollection } from './fetchBardCollection.js';
 import { readQuestData, writeQuestData, type QuestPins } from './xivapiQuest.js';
+import { diffQuestCatalog, fetchQuestCatalog } from './questCatalogDiff.js';
 
 const collections = [
   { filename: 'bard-job-quests.json', build: buildBardCollection },
@@ -11,9 +12,35 @@ const collections = [
 export async function checkQuestPatch(pins: QuestPins, apply: boolean) {
   const updates = [];
   const report = [];
+  const catalogRequests = new Map<string, ReturnType<typeof fetchQuestCatalog>>();
+  const loadCatalog = (source: QuestPins) => {
+    const { version, schema, language } = source;
+    const key = JSON.stringify([version, schema, language]);
+    const existing = catalogRequests.get(key);
+    if (existing) return existing;
+    const pending = fetchQuestCatalog({ version, schema, language });
+    catalogRequests.set(key, pending);
+    return pending;
+  };
+  const targetCatalog = apply ? undefined : await loadCatalog(pins);
+  const reportedBaselines = new Set<string>();
 
   for (const { filename, build } of collections) {
     const before = await readQuestData<Awaited<ReturnType<typeof build>>>(filename);
+    if (targetCatalog) {
+      const { version, schema, language } = before.source;
+      const baseline = JSON.stringify([version, schema, language]);
+      if (!reportedBaselines.has(baseline)) {
+        report.push(`Quest catalog (${version}, ${schema}):`);
+        report.push(diffQuestCatalog(await loadCatalog(before.source), targetCatalog));
+        reportedBaselines.add(baseline);
+      }
+      const missing = before.quests.filter(({ rowId }) => !targetCatalog.has(rowId));
+      if (missing.length) {
+        report.push(`${before.title}: review required for missing rows ${missing.map(({ rowId }) => rowId).join(', ')}.`);
+        continue;
+      }
+    }
     const after = await build(pins);
     const { source: previousSource, quests: previousQuests, ...previousMetadata } = before;
     const { source: nextSource, quests: nextQuests, ...nextMetadata } = after;

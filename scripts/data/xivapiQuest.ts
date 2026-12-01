@@ -7,14 +7,18 @@ export interface QuestPins {
   language: string;
 }
 
-export async function requestQuestData(path: string, pins?: QuestPins, rowIds?: string) {
+export async function requestQuestData(
+  path: string,
+  pins?: QuestPins,
+  query: Record<string, string> = {},
+) {
   const url = new URL(`https://v2.xivapi.com/api/sheet/Quest${path}`);
   url.search = new URLSearchParams({
     language: 'en',
     ...pins,
     fields: 'Name,ClassJobLevel',
-    ...(rowIds ? { rows: rowIds } : {}),
     ...(!pins ? { limit: '1' } : {}),
+    ...query,
   }).toString();
 
   let data: unknown;
@@ -78,7 +82,7 @@ export function normalizeQuest(row: unknown, rowId: number) {
 const outputDirectory = new URL('../../src/data/', import.meta.url);
 
 export async function fetchQuestRows(rowIds: readonly number[], pins: QuestPins) {
-  const data = await requestQuestData('', pins, rowIds.join(','));
+  const data = await requestQuestData('', pins, { rows: rowIds.join(',') });
   if (!('rows' in data) || !Array.isArray(data.rows) || data.rows.length !== rowIds.length) {
     throw new Error(`Expected ${rowIds.length} quest rows from XIVAPI.`);
   }

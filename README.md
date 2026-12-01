@@ -69,4 +69,6 @@ npm run data -- patch:check "$patch_version" "$patch_schema"
 npm run data -- patch:apply "$patch_version" "$patch_schema"
 ```
 
-The comparison covers the currently tracked Bard and ARR quest names and levels, plus local collection order and metadata. Only collections with content changes are rebuilt. Each rebuilt snapshot records the pins used to generate it. ARR route links and collection membership come from reviewed local definitions. New upstream quests and upstream link changes require a separate discovery step. If an expected quest row is missing, the command fails before writing any snapshots.
+The check compares named Quest rows at the target pins with the catalog at each distinct bundled baseline. It reports added and removed row IDs, changes to prerequisite row IDs, and changes to how those prerequisites are combined. It also compares the currently tracked Bard and ARR quest names and levels, local collection order, and metadata.
+
+ARR route links and collection membership come from reviewed local definitions. Treat catalog discoveries as review items before editing those definitions. Apply rebuilds collections with content changes and records their source pins. A missing expected row blocks apply before any snapshots are written.
