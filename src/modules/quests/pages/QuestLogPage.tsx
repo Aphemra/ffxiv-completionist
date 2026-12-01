@@ -52,6 +52,11 @@ import {
   getPreviousQuestIds,
 } from '../utilities/questProgression';
 
+import {
+  getQuestNavigationLinks,
+  type QuestNavigationTarget,
+} from '../utilities/questNavigation';
+
 import './QuestLogPage.css';
 
 function getQuestSectionId(
@@ -117,6 +122,12 @@ export function QuestLogPage() {
 
   const [searchQuery, setSearchQuery] = useState('');
 
+  const [searchAllCategories, setSearchAllCategories] = useState(true);
+
+  const isSearching = searchQuery.trim().length > 0;
+
+  const isGlobalSearch = isSearching && searchAllCategories;
+
   const categoryFilter = useQuestFilterStore((store) => store.categoryFilter);
 
   const primaryFilter = useQuestFilterStore((store) => store.primaryFilter);
@@ -142,6 +153,16 @@ export function QuestLogPage() {
   );
 
   const resetFilters = useQuestFilterStore((store) => store.resetFilters);
+
+  const navigationScope = useQuestFilterStore((store) => store.navigationScope);
+
+  const setQuestLocation = useQuestFilterStore(
+    (store) => store.setQuestLocation,
+  );
+
+  const clearNavigationScope = useQuestFilterStore(
+    (store) => store.clearNavigationScope,
+  );
 
   const selectedQuestFamily =
     QUEST_FAMILY_OPTIONS.find((option) => option.value === categoryFilter) ??
@@ -384,13 +405,29 @@ export function QuestLogPage() {
     }
 
     return catalog.collections
+      .filter((collection) => {
+        if (isGlobalSearch || !navigationScope) {
+          return true;
+        }
+
+        return collection.id === navigationScope.collectionId;
+      })
       .map((collection) => {
         const groups = collection.groups
+          .filter((group) => {
+            if (isGlobalSearch || !navigationScope?.groupId) {
+              return true;
+            }
+
+            return group.id === navigationScope.groupId;
+          })
           .map((group) => {
             const quests = group.quests.filter((quest) => {
-              const matchesCategory = questMatchesFamily(quest, categoryFilter);
+              const matchesCategory =
+                isGlobalSearch || questMatchesFamily(quest, categoryFilter);
 
               const matchesPrimaryFilter =
+                isGlobalSearch ||
                 primaryFilter === 'all' ||
                 (categoryFilter === 'msq'
                   ? quest.expansionId === primaryFilter
@@ -399,6 +436,7 @@ export function QuestLogPage() {
                     : collection.filterFacets?.primary.id === primaryFilter);
 
               const matchesSecondaryFilter =
+                isGlobalSearch ||
                 secondaryFilter === 'all' ||
                 (categoryFilter === 'msq'
                   ? quest.patch === secondaryFilter
@@ -444,6 +482,8 @@ export function QuestLogPage() {
     searchQuery,
     satisfiedQuestIdSet,
     showCompleted,
+    isGlobalSearch,
+    navigationScope,
   ]);
 
   const patchSections = useMemo(() => {
@@ -521,13 +561,14 @@ export function QuestLogPage() {
       : undefined;
 
   const hasActiveFilters =
-    searchQuery.trim().length > 0 ||
+    isSearching ||
     categoryFilter !== 'msq' ||
     primaryFilter !== 'all' ||
     secondaryFilter !== 'all' ||
+    navigationScope !== null ||
     !showCompleted;
 
-  const shouldAutoExpandMatches = searchQuery.trim().length > 0;
+  const shouldAutoExpandMatches = isSearching;
 
   function togglePatch(patchId: string): void {
     setExpandedPatchIds((current) => {
@@ -560,6 +601,47 @@ export function QuestLogPage() {
   function clearFilters(): void {
     setSearchQuery('');
     resetFilters();
+  }
+
+  function handleQuestNavigation(
+    target: QuestNavigationTarget,
+    collection: QuestCollection,
+  ): void {
+    setQuestLocation(target);
+
+    setSearchQuery('');
+    setSelectedQuestId(null);
+
+    const sectionId = getQuestSectionId(collection);
+
+    /*
+     * Expand the section containing the original
+     * search result.
+     */
+    setExpandedPatchIds(new Set([sectionId]));
+
+    /*
+     * Expand the ranges within that section.
+     *
+     * MSQ patch sections can contain multiple
+     * collections, so account for all of them.
+     */
+    const sectionCollections = catalog?.collections.filter(
+      (candidate) => getQuestSectionId(candidate) === sectionId,
+    ) ?? [collection];
+
+    const rangeIds = sectionCollections.flatMap((candidate) =>
+      candidate.groups.map(
+        (group) => `${sectionId}:${candidate.id}:${group.id}`,
+      ),
+    );
+
+    setExpandedRangeIds(new Set(rangeIds));
+
+    window.scrollTo({
+      top: 0,
+      behavior: 'auto',
+    });
   }
 
   function handleToggleQuestCompletion(quest: Quest): void {
@@ -807,12 +889,48 @@ export function QuestLogPage() {
               </button>
             </div>
 
+            <div className="quest-toolbar__search-scope">
+              <label className="quest-search-scope__label">
+                <input
+                  type="checkbox"
+                  checked={searchAllCategories}
+                  onChange={(event) => {
+                    setSearchAllCategories(event.target.checked);
+                  }}
+                />
+
+                <span>Search all categories</span>
+              </label>
+
+              <span className="quest-search-scope__hint">
+                {isGlobalSearch
+                  ? 'Category filters are temporarily ignored.'
+                  : searchAllCategories
+                    ? 'Search across the entire quest catalog.'
+                    : 'Search within the selected filters.'}
+              </span>
+            </div>
+
+            {navigationScope && !isGlobalSearch && (
+              <div className="quest-toolbar__navigation-scope">
+                <span>
+                  {navigationScope.groupId ? 'Quest group' : 'Collection'}:{' '}
+                  <strong>{navigationScope.label}</strong>
+                </span>
+
+                <button type="button" onClick={clearNavigationScope}>
+                  Clear selection
+                </button>
+              </div>
+            )}
+
             <div className="quest-toolbar__selects">
               <label className="quest-filter">
                 <span>Category</span>
 
                 <select
                   value={categoryFilter}
+                  disabled={isGlobalSearch}
                   onChange={(event) => {
                     setCategoryFilter(event.target.value as QuestFamily);
                   }}
@@ -830,7 +948,7 @@ export function QuestLogPage() {
 
                 <select
                   value={primaryFilter}
-                  disabled={primaryFilterOptions.length === 0}
+                  disabled={isGlobalSearch || primaryFilterOptions.length === 0}
                   onChange={(event) => {
                     setPrimaryFilter(event.target.value);
                   }}
@@ -855,6 +973,7 @@ export function QuestLogPage() {
                 <select
                   value={secondaryFilter}
                   disabled={
+                    isGlobalSearch ||
                     primaryFilter === 'all' ||
                     secondaryFilterOptions.length === 0
                   }
@@ -880,7 +999,67 @@ export function QuestLogPage() {
             </div>
           </section>
 
-          {patchSections.length > 0 ? (
+          {isSearching && visibleQuestCount > 0 ? (
+            <section
+              className="quest-search-results"
+              aria-label="Quest search results"
+            >
+              <header className="quest-search-results__header">
+                <h2>Search results</h2>
+
+                <span>
+                  {visibleQuestCount.toLocaleString()}{' '}
+                  {visibleQuestCount === 1 ? 'quest' : 'quests'} found
+                </span>
+              </header>
+
+              {filteredCollections.flatMap(({ collection, groups }) =>
+                groups.flatMap(({ group, quests }) =>
+                  quests.map((quest) => {
+                    const navigationLinks = getQuestNavigationLinks(
+                      quest,
+                      collection,
+                      group,
+                    );
+
+                    return (
+                      <div key={quest.id} className="quest-search-result">
+                        <div
+                          className="quest-search-result__breadcrumbs"
+                          role="group"
+                          aria-label={`Browse collections for ${quest.name}`}
+                        >
+                          {navigationLinks.map((link, index) => (
+                            <span
+                              key={index}
+                              className="quest-search-result__breadcrumb"
+                            >
+                              {index > 0 && <ChevronRight aria-hidden="true" />}
+
+                              <button
+                                type="button"
+                                title={`Browse ${link.label}`}
+                                onClick={() => {
+                                  handleQuestNavigation(
+                                    link.target,
+                                    collection,
+                                  );
+                                }}
+                              >
+                                {link.label}
+                              </button>
+                            </span>
+                          ))}
+                        </div>
+
+                        {renderQuestEntry(quest)}
+                      </div>
+                    );
+                  }),
+                ),
+              )}
+            </section>
+          ) : patchSections.length > 0 ? (
             <div className="quest-collections">
               {patchSections.map((section) => {
                 const sectionQuests =

@@ -3,11 +3,18 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 
 import type { QuestFamily } from '../utilities/questPresentation';
 
+import type {
+  QuestNavigationScope,
+  QuestNavigationTarget,
+} from '../utilities/questNavigation';
+
 interface QuestFilterState {
   categoryFilter: QuestFamily;
 
   primaryFilter: string;
   secondaryFilter: string;
+
+  navigationScope: QuestNavigationScope | null;
 
   showCompleted: boolean;
 
@@ -15,6 +22,10 @@ interface QuestFilterState {
   setPrimaryFilter: (value: string) => void;
   setSecondaryFilter: (value: string) => void;
   setShowCompleted: (showCompleted: boolean) => void;
+
+  setQuestLocation: (target: QuestNavigationTarget) => void;
+
+  clearNavigationScope: () => void;
 
   resetFilters: () => void;
 }
@@ -24,6 +35,8 @@ const DEFAULT_FILTERS = {
 
   primaryFilter: 'all',
   secondaryFilter: 'all',
+
+  navigationScope: null,
 
   showCompleted: true,
 };
@@ -38,6 +51,7 @@ export const useQuestFilterStore = create<QuestFilterState>()(
           categoryFilter,
           primaryFilter: 'all',
           secondaryFilter: 'all',
+          navigationScope: null,
         });
       },
 
@@ -45,15 +59,34 @@ export const useQuestFilterStore = create<QuestFilterState>()(
         set({
           primaryFilter,
           secondaryFilter: 'all',
+          navigationScope: null,
         });
       },
 
       setSecondaryFilter: (secondaryFilter) => {
-        set({ secondaryFilter });
+        set({
+          secondaryFilter,
+          navigationScope: null,
+        });
       },
 
       setShowCompleted: (showCompleted) => {
         set({ showCompleted });
+      },
+
+      setQuestLocation: (target) => {
+        set({
+          categoryFilter: target.categoryFilter,
+          primaryFilter: target.primaryFilter,
+          secondaryFilter: target.secondaryFilter,
+          navigationScope: target.navigationScope,
+        });
+      },
+
+      clearNavigationScope: () => {
+        set({
+          navigationScope: null,
+        });
       },
 
       resetFilters: () => {
