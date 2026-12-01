@@ -1,3 +1,4 @@
+import { QuestRewardBadges, useQuestDetails } from './QuestDetails';
 import { useQuestProgress } from './QuestProgress';
 
 export interface QuestListRow {
@@ -8,38 +9,38 @@ export interface QuestListRow {
   facets?: { startingZone?: string };
 }
 
-const rewardFormat = new Intl.NumberFormat('en');
-
 export function QuestList({ quests, showStartingZone = false }: {
   quests: readonly QuestListRow[];
   showStartingZone?: boolean;
 }) {
   const { completed, setComplete } = useQuestProgress();
+  const { open } = useQuestDetails();
   const done = quests.filter(({ rowId }) => completed.has(rowId)).length;
 
   return (
     <>
       <p className="quest-progress-count">{done} of {quests.length} complete</p>
       <ol className="quest-list">
-        {quests.map(({ rowId, name, level, rewards, facets }) => (
-          <li key={rowId}>
-            <label className="quest-completion">
-              <input
-                type="checkbox"
-                checked={completed.has(rowId)}
-                onChange={(event) => setComplete(rowId, event.currentTarget.checked)}
-              />
-              <span>
-                {name} · Level {level}
-                {showStartingZone && facets?.startingZone && ` · ${facets.startingZone}`}
-                <span className="quest-reward-values">
-                  <span>{rewardFormat.format(rewards.gil)} gil</span>
-                  <span>{rewardFormat.format(rewards.experience)} EXP</span>
+        {quests.map((quest) => {
+          const { rowId, name, level, facets } = quest;
+          return (
+            <li key={rowId}>
+              <label className="quest-completion">
+                <input
+                  type="checkbox"
+                  checked={completed.has(rowId)}
+                  onChange={(event) => setComplete(rowId, event.currentTarget.checked)}
+                />
+                <span>
+                  {name} · Level {level}
+                  {showStartingZone && facets?.startingZone && ` · ${facets.startingZone}`}
                 </span>
-              </span>
-            </label>
-          </li>
-        ))}
+              </label>
+              <button type="button" className="quest-details-button" onClick={() => open(quest)} aria-label={`Details for ${name}`}>Details</button>
+              <QuestRewardBadges quest={quest} />
+            </li>
+          );
+        })}
       </ol>
     </>
   );

@@ -87,3 +87,56 @@ h1 {
   border-radius: 0.25rem;
   white-space: nowrap;
 }
+
+.quest-reward-values > button,
+.quest-details-button,
+.quest-drawer button {
+  color: inherit;
+  background: #26303d;
+  border: 1px solid #596679;
+  border-radius: 0.25rem;
+  padding: 0.15rem 0.45rem;
+  cursor: pointer;
+  font: inherit;
+}
+
+.quest-details-button {
+  margin-inline-start: 0.5rem;
+  font-size: 0.875em;
+}
+
+.quest-reward-values button:hover,
+.quest-details-button:hover,
+.quest-drawer button:hover {
+  background: #35445a;
+}
+
+.quest-drawer {
+  position: fixed;
+  inset: 0 0 0 auto;
+  margin: 0;
+  width: min(100%, 28rem);
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  box-sizing: border-box;
+  padding: 1.5rem;
+  overflow-y: auto;
+  background: #1d222b;
+  color: #f3f0e8;
+  border: 0;
+  border-inline-start: 1px solid #39404d;
+}
+
+.quest-drawer::backdrop {
+  background: rgb(0 0 0 / 65%);
+}
+
+.quest-drawer-close {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.quest-drawer li + li {
+  margin-top: 0.5rem;
+}

@@ -1,3 +1,4 @@
+import { QuestDetailsProvider } from './QuestDetails';
 import { lazy, useState } from 'react';
 import arr from './data/quests/msq/2.0.json';
 import { DeferredQuestPanel } from './DeferredQuestPanel';
@@ -19,7 +20,7 @@ const disciplinePanels = [
 ] as const;
 
 export function App() {
-  return <QuestProgressProvider><QuestBrowser /></QuestProgressProvider>;
+  return <QuestProgressProvider><QuestDetailsProvider><QuestBrowser /></QuestDetailsProvider></QuestProgressProvider>;
 }
 
 function QuestBrowser() {
