@@ -40,6 +40,16 @@ npm run data -- fetch:side gridania-black-shroud
 
 Snapshots keep XIVAPI quest row IDs, ordered collection membership, and prerequisite links. Class and side quests also carry expansion, starting zone where known, and feature-quest status independently of their collection. Named side questlines reference the same quest rows by ID.
 
+## Crafting, gathering, and delivery questlines
+
+Class questlines live under `src/data/crafting/` and `src/data/gathering/`. Crystalline Mean, Studium, and Wachumeqimeqi questlines live under `src/data/deliveries/`. Delivery branches retain their discipline where applicable, and each series stores its shared quests in one collection.
+
+```bash
+npm run data -- fetch:crafting carpenter
+npm run data -- fetch:gathering fisher
+npm run data -- fetch:delivery studium-shared
+```
+
 ## A Realm Reborn 2.0 main scenario
 
 Choose a starting city to see its opening quests and the quests reachable afterward.

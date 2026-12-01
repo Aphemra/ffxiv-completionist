@@ -5,7 +5,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import test from 'node:test';
 import type { runQuestPatch } from '../questPatchReview.js';
 import { msqCollections } from '../fetchMsqCollection.js';
-import { classSideCollections, jobRoleCollections } from '../fetchQuestCollection.js';
+import { classSideCollections, jobRoleCollections, questCollections, tradeQuestCollections } from '../fetchQuestCollection.js';
 import { arrCollectionFile } from '../fetchArrCollection.js';
 import { normalizeQuest } from '../xivapiQuest.js';
 
@@ -134,6 +134,46 @@ test('class and side quests preserve membership, independent facets, and named q
   assert.equal(count, 1790);
 });
 
+test('crafting, gathering, and deliveries keep distinct rows and shared questlines', async () => {
+  const arr = JSON.parse(await readBundledCollection(arrFile)) as { quests: QuestRow[] };
+  const seen = new Set([
+    ...arr.quests.map(({ rowId }) => rowId),
+    ...[...msqCollections, ...jobRoleCollections, ...classSideCollections].flatMap(({ rowIds }) => rowIds),
+  ]);
+  const series = new Set<string>();
+  let shared = 0;
+  const files = await Promise.all(['crafting', 'gathering', 'deliveries'].map(async (folder) =>
+    (await readdir(new URL(`src/data/${folder}/`, root))).map((name) => `${folder}/${name}`),
+  ));
+  assert.deepEqual(files.map((category) => category.length), [8, 3, 18]);
+  assert.deepEqual(files.flat().sort(), tradeQuestCollections.map(({ filename }) => filename).sort());
+  for (const { filename, rowIds } of tradeQuestCollections) {
+    const snapshot = JSON.parse(await readBundledCollection(filename)) as {
+      quests: QuestRow[];
+      series?: string;
+      discipline?: string;
+    };
+    assert.deepEqual(snapshot.quests.map(({ rowId }) => rowId), rowIds, filename);
+    if (filename.startsWith('deliveries/')) {
+      assert.ok(snapshot.series, filename);
+      series.add(snapshot.series);
+      if (filename.endsWith('-shared.json')) {
+        assert.equal(snapshot.discipline, undefined);
+        shared++;
+      } else {
+        assert.ok(snapshot.discipline === 'crafting' || snapshot.discipline === 'gathering', filename);
+      }
+    }
+    for (const { rowId } of snapshot.quests) {
+      assert.ok(!seen.has(rowId), `Repeated quest row ${rowId}`);
+      seen.add(rowId);
+    }
+  }
+  assert.deepEqual([...series].sort(), ['Crystalline Mean', 'Studium', 'Wachumeqimeqi']);
+  assert.equal(shared, 3);
+  assert.equal(seen.size, 3609);
+});
+
 test('a reviewed Bard rebuild survives an incomplete ARR batch and retries safely', async (t) => {
   // Isolate snapshot and review writes from the working tree.
   const prefix = fileURLToPath(new URL('node_modules/quest-patch-test-', root));
@@ -145,11 +185,12 @@ test('a reviewed Bard rebuild survives an incomplete ARR batch and retries safel
   await mkdir(new URL('scripts/data/', sandbox), { recursive: true });
   for (const filename of ['checkQuestPatch', 'questPatchReview', 'questCatalogDiff', 'xivapiQuest',
     'fetchArrCollection', 'arrQuestGraph', 'fetchMsqCollection', 'msqDefinitions',
-    'fetchQuestCollection', 'jobRoleDefinitions', 'classSideDefinitions', 'linkedQuestCollection']) {
+    'fetchQuestCollection', 'jobRoleDefinitions', 'classSideDefinitions', 'tradeQuestDefinitions',
+    'linkedQuestCollection']) {
     await cp(new URL(`scripts/data/${filename}.ts`, root), new URL(`scripts/data/${filename}.ts`, sandbox));
   }
   await writeFile(new URL('package.json', sandbox), '{"type":"module"}');
-  for (const folder of ['msq', 'jobs', 'roles', 'classes', 'side']) {
+  for (const folder of ['msq', 'jobs', 'roles', 'classes', 'side', 'crafting', 'gathering', 'deliveries']) {
     await mkdir(new URL(`src/data/${folder}/`, sandbox), { recursive: true });
   }
 
@@ -159,7 +200,7 @@ test('a reviewed Bard rebuild survives an incomplete ARR batch and retries safel
   await writeFile(snapshot(bardFile), bard);
   await writeFile(snapshot(arrFile), arr);
   const collections = [
-    ...msqCollections, ...classSideCollections, ...jobRoleCollections.filter(({ filename }) => filename !== bardFile),
+    ...msqCollections, ...questCollections.filter(({ filename }) => filename !== bardFile),
   ];
   const otherCollections = await Promise.all(collections.map(async ({ filename }) => {
     const content = await readBundledCollection(filename);

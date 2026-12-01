@@ -1,14 +1,13 @@
 import { isDeepStrictEqual } from 'node:util';
 import { arrQuestGraph } from './arrQuestGraph.js';
 import { arrCollectionFile, buildArrCollection } from './fetchArrCollection.js';
-import { classSideCollections, jobRoleCollections } from './fetchQuestCollection.js';
+import { questCollections } from './fetchQuestCollection.js';
 import { readQuestData, type QuestPins } from './xivapiQuest.js';
 import { diffQuestCatalog, fetchQuestCatalog } from './questCatalogDiff.js';
 import { msqCollections } from './fetchMsqCollection.js';
 
 const collections = [
-  ...jobRoleCollections,
-  ...classSideCollections,
+  ...questCollections,
   { filename: arrCollectionFile, build: buildArrCollection, rowIds: arrQuestGraph.map(([rowId]) => rowId) },
   ...msqCollections,
 ];

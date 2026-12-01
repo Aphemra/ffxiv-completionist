@@ -16,6 +16,9 @@ Commands:
   fetch:role <role>  Refresh one pinned role quest collection, e.g. dawntrail-tank.
   fetch:class <class>  Refresh one pinned class quest collection.
   fetch:side <region>  Refresh one pinned regional side-quest collection.
+  fetch:crafting <slug>   Refresh one crafting quest collection.
+  fetch:gathering <slug>  Refresh one gathering quest collection.
+  fetch:delivery <slug>   Refresh one delivery quest collection.
   patch:check [<version> <schema>]  Review the latest or a specific XIVAPI snapshot.
   patch:apply [<version> <schema>]  Rebuild using reviewed or explicit pins.
 
@@ -28,6 +31,7 @@ const args = argv.slice(2);
 const [command, version, schema] = args;
 const collectionCommands = new Map<string, Parameters<typeof fetchQuestCollection>[0]>([
   ['fetch:job', 'job'], ['fetch:role', 'role'], ['fetch:class', 'class'], ['fetch:side', 'side'],
+  ['fetch:crafting', 'crafting'], ['fetch:gathering', 'gathering'], ['fetch:delivery', 'delivery'],
 ]);
 const collectionCategory = collectionCommands.get(command);
 

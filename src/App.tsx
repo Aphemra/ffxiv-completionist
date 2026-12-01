@@ -1,6 +1,6 @@
 import { lazy, Suspense, useState } from 'react';
 import arr from './data/msq/2.0.json';
-import { ClassJobRoleCollections } from './ClassJobRoleCollections';
+import { DisciplineQuestCollections } from './DisciplineQuestCollections';
 import { MsqCollections } from './MsqCollections';
 
 const SideQuestCollections = lazy(() => import('./SideQuestCollections'));
@@ -33,7 +33,7 @@ export function App() {
         )}
       </details>
       <MsqCollections />
-      <ClassJobRoleCollections />
+      <DisciplineQuestCollections />
       <details className="quest-preview" onToggle={(event) => {
         if (event.currentTarget.open) setSideQuestsOpened(true);
       }}>
