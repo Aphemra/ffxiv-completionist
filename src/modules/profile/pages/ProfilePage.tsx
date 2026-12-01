@@ -14,6 +14,10 @@ import {
 
 import { useProgressStore } from '../../../core/progress/progressStore';
 
+import type { PlayerProgress } from '../../../core/progress/playerProgressSchemas';
+
+import { SaveDataManager } from '../components/SaveDataManager';
+
 import './ProfilePage.css';
 
 export function ProfilePage() {
@@ -62,6 +66,21 @@ export function ProfilePage() {
     });
 
     setSaveMessage('Profile saved.');
+  }
+
+  function handleProgressImport(profile: PlayerProgress) {
+    setCharacterName(profile.characterName);
+
+    setStartingCity(profile.startingCity);
+    setStartingClassJob(profile.startingClassJob);
+
+    setInitialGrandCompany(profile.initialGrandCompany);
+    setCurrentGrandCompany(profile.currentGrandCompany);
+
+    setDataCenter(profile.dataCenter);
+    setWorld(profile.world);
+
+    setSaveMessage('');
   }
 
   function handleResetProgress() {
@@ -317,14 +336,7 @@ export function ProfilePage() {
             </div>
           </dl>
 
-          <div className="profile-save-info">
-            <h3>Browser-local progress</h3>
-
-            <p>
-              This profile is stored only in this browser for now. Export,
-              import, and additional character profiles will be added later.
-            </p>
-          </div>
+          <SaveDataManager onImport={handleProgressImport} />
 
           <div className="profile-danger-zone">
             <div>

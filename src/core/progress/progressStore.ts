@@ -51,6 +51,8 @@ function updateProfile(
 }
 
 interface ProgressActions {
+  replaceProfile: (profile: PlayerProgress) => void;
+
   updateProfileMetadata: (metadata: ProfileMetadata) => void;
 
   toggleQuestCompletion: (questId: string) => void;
@@ -72,6 +74,10 @@ export const useProgressStore = create<ProgressStore>()(
   persist(
     (set) => ({
       profile: createInitialProfile(),
+
+      replaceProfile: (profile) => {
+        set({ profile });
+      },
 
       updateProfileMetadata: (metadata) => {
         set((state) => ({
