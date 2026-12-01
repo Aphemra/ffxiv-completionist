@@ -43,7 +43,7 @@ export function normalizeQuest(row: unknown, rowId: number) {
     typeof row !== 'object' || row === null ||
     !('row_id' in row) || row.row_id !== rowId
   ) {
-    throw new Error('XIVAPI returned an unexpected quest row.');
+    throw new Error(`XIVAPI did not return expected quest row ${rowId}.`);
   }
 
   if (!('fields' in row) || typeof row.fields !== 'object' || row.fields === null) {
@@ -68,6 +68,18 @@ export function normalizeQuest(row: unknown, rowId: number) {
 
 
 const outputDirectory = new URL('../../src/data/', import.meta.url);
+
+export async function fetchQuestRows(rowIds: readonly number[], pins: QuestPins) {
+  const data = await requestQuestData('', pins, rowIds.join(','));
+  if (!('rows' in data) || !Array.isArray(data.rows) || data.rows.length !== rowIds.length) {
+    throw new Error(`Expected ${rowIds.length} quest rows from XIVAPI.`);
+  }
+
+  const rows: unknown[] = data.rows;
+  return rowIds.map((rowId) => normalizeQuest(rows.find((row) =>
+    typeof row === 'object' && row !== null && 'row_id' in row && row.row_id === rowId,
+  ), rowId));
+}
 
 export async function writeQuestData(filename: string, data: unknown) {
   const file = new URL(filename, outputDirectory);

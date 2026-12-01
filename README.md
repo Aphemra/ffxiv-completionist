@@ -39,3 +39,16 @@ npm run data -- fetch:bard
 ```
 
 The importer validates every expected row before replacing `src/data/bard-job-quests.json`.
+
+## A Realm Reborn 2.0 main scenario
+
+Choose a starting city to see its opening quests and the quests reachable afterward.
+The list includes the later Grand Company alternatives in quest order.
+The bundle stores each of the 210 quest rows once, including rows shared across cities.
+To refresh the quest names and levels from the pinned XIVAPI version, run:
+
+```bash
+npm run data -- fetch:arr
+```
+
+The importer uses the reviewed patch 2.0 quest links and replaces the snapshot after every batch passes validation.

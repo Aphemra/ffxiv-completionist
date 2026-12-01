@@ -1,4 +1,4 @@
-import { normalizeQuest, requestQuestData, writeQuestData } from './xivapiQuest.js';
+import { fetchQuestRows, writeQuestData } from './xivapiQuest.js';
 
 const pins = {
   version: 'c3f948214b90e498',
@@ -14,18 +14,7 @@ const rowIds = [
 ];
 
 export async function fetchBardCollection() {
-  const data = await requestQuestData('', pins, rowIds.join(','));
-  if (!('rows' in data) || !Array.isArray(data.rows) || data.rows.length !== rowIds.length) {
-    throw new Error(`Expected ${rowIds.length} Bard quest rows from XIVAPI.`);
-  }
-
-  const rows: unknown[] = data.rows;
-  const quests = rowIds.map((rowId) => {
-    const row = rows.find((entry) =>
-      typeof entry === 'object' && entry !== null && 'row_id' in entry && entry.row_id === rowId,
-    );
-    return normalizeQuest(row, rowId);
-  });
+  const quests = await fetchQuestRows(rowIds, pins);
 
   const collection = {
     id: 'bard-job-quests',
