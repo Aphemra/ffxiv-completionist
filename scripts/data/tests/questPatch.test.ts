@@ -16,6 +16,7 @@ interface QuestRow {
   rowId: number;
   name: string;
   level: number;
+  rewards: { gil: number; experience: number };
   nextRowIds?: number[];
   previousRowIds?: number[];
   startingCities?: string[];
@@ -228,8 +229,10 @@ test('the bundled catalog covers every reviewed collection with unique quest row
     for (const questline of snapshot.questlines ?? []) {
       assert.ok(questline.rowIds.every((id) => members.has(id)), filename);
     }
-    for (const rowId of rowIds) {
+    for (const { rowId, rewards } of snapshot.quests) {
       assert.ok(!seen.has(rowId), `Repeated catalog quest row ${rowId}`);
+      assert.ok(Number.isSafeInteger(rewards.gil) && rewards.gil >= 0, `Invalid gil for row ${rowId}`);
+      assert.ok(Number.isSafeInteger(rewards.experience) && rewards.experience >= 0, `Invalid EXP for row ${rowId}`);
       seen.add(rowId);
     }
     for (const { previousRowIds, nextRowIds } of snapshot.quests) {
@@ -281,13 +284,20 @@ test('a reviewed Bard rebuild survives an incomplete ARR batch and retries safel
   const msqPatch = msqCollections[0];
   const changedMsqRow = msqPatch.rowIds[0];
   let levelIncrease = 1;
-  let msqLevelIncrease = 0;
+  let msqGilIncrease = 0;
   let failArr = false;
 
   t.mock.method(globalThis, 'fetch', async (url: URL) => {
     const params = url.searchParams;
     const version = params.get('version') ?? target.version;
     const schema = params.get('schema') ?? target.schema;
+    if (url.pathname.endsWith('/ParamGrow')) {
+      const levels = [...new Set(quests.flatMap(({ level }) => [level, level + 1, level + 2]))];
+      const rows = levels.map((row_id) => ({
+        row_id, fields: { ScaledQuestXP: 25, QuestExpModifier: 4 },
+      }));
+      return Response.json({ version, schema, rows });
+    }
     const ids = params.get('rows');
     const rows = ids === null
       ? quests.filter(({ rowId }) => rowId > Number(params.get('after'))).map((quest) => ({
@@ -297,9 +307,16 @@ test('a reviewed Bard rebuild survives an incomplete ARR batch and retries safel
       : ids.split(',').map(Number).map((id) => {
         const quest = byId.get(id);
         assert.ok(quest);
-        const level = quest.level + (id === changedRow ? levelIncrease : 0) +
-          (id === changedMsqRow ? msqLevelIncrease : 0);
-        return { row_id: id, fields: { Name: quest.name, ClassJobLevel: [level] } };
+        const level = quest.level + (id === changedRow ? levelIncrease : 0);
+        return {
+          row_id: id,
+          fields: {
+            Name: quest.name,
+            ClassJobLevel: [level],
+            GilReward: quest.rewards.gil + (id === changedMsqRow ? msqGilIncrease : 0),
+            ExpFactor: quest.rewards.experience,
+          },
+        };
       });
     if (ids !== null && failArr && rows.some(({ row_id }) => row_id === 70058)) rows.pop();
     return Response.json({ version, schema, rows });
@@ -329,11 +346,13 @@ test('a reviewed Bard rebuild survives an incomplete ARR batch and retries safel
   assert.match(await run(false), /0 collection\(s\) would be rebuilt/);
 
   const updatedBard = await readFile(snapshot(bardFile), 'utf8');
-  msqLevelIncrease = 1;
-  assert.match(await run(false), /1 collection\(s\) would be rebuilt/);
+  msqGilIncrease = 1;
+  const rewardReview = await run(false);
+  assert.match(rewardReview, /1 collection\(s\) would be rebuilt/);
+  assert.match(rewardReview, new RegExp(`Changed row ${changedMsqRow}: rewards:`));
   assert.match(await run(true), /1 collection\(s\) rebuilt/);
   const updatedMsq = JSON.parse(await readFile(snapshot(msqPatch.filename), 'utf8'));
-  assert.equal(updatedMsq.quests[0].level, byId.get(changedMsqRow)!.level + 1);
+  assert.equal(updatedMsq.quests[0].rewards.gil, byId.get(changedMsqRow)!.rewards.gil + 1);
   assert.equal(await readFile(snapshot(bardFile), 'utf8'), updatedBard);
   assert.equal(await readFile(snapshot(arrFile), 'utf8'), arr);
 });

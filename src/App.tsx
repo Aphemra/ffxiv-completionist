@@ -1,13 +1,22 @@
 import { lazy, useState } from 'react';
 import arr from './data/quests/msq/2.0.json';
 import { DeferredQuestPanel } from './DeferredQuestPanel';
-import { DisciplineQuestCollections } from './DisciplineQuestCollections';
 import { MsqCollections } from './MsqCollections';
 import { QuestList } from './QuestList';
 import { QuestProgressProvider } from './QuestProgress';
 
 const SideQuestCollections = lazy(() => import('./SideQuestCollections'));
 const StoryQuestCollections = lazy(() => import('./StoryQuestCollections'));
+const DisciplineQuestCollections = lazy(() => import('./DisciplineQuestCollections'));
+
+const disciplinePanels = [
+  ['classes', 'Class quests'],
+  ['jobs', 'Job quests'],
+  ['roles', 'Role quests'],
+  ['crafting', 'Crafting quests'],
+  ['gathering', 'Gathering quests'],
+  ['deliveries', 'Delivery questlines'],
+] as const;
 
 export function App() {
   return <QuestProgressProvider><QuestBrowser /></QuestProgressProvider>;
@@ -34,7 +43,9 @@ function QuestBrowser() {
         {startingCity && <QuestList quests={arrQuests} />}
       </details>
       <MsqCollections />
-      <DisciplineQuestCollections />
+      {disciplinePanels.map(([category, title]) => (
+        <DeferredQuestPanel key={category} title={title}><DisciplineQuestCollections category={category} /></DeferredQuestPanel>
+      ))}
       <DeferredQuestPanel title="Side quests"><SideQuestCollections /></DeferredQuestPanel>
       <DeferredQuestPanel title="Relics"><StoryQuestCollections category="relics" /></DeferredQuestPanel>
       <DeferredQuestPanel title="Allied societies"><StoryQuestCollections category="societies" /></DeferredQuestPanel>

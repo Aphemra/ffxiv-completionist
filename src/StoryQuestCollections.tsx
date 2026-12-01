@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { QuestList } from './QuestList';
+import { QuestList, type QuestListRow } from './QuestList';
 
 interface QuestCollection {
   id: string;
   title: string;
-  quests: { rowId: number; name: string; level: number }[];
+  quests: QuestListRow[];
 }
 
 const collections = {

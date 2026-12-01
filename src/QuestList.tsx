@@ -1,11 +1,14 @@
 import { useQuestProgress } from './QuestProgress';
 
-interface QuestListRow {
+export interface QuestListRow {
   rowId: number;
   name: string;
   level: number;
+  rewards: { gil: number; experience: number };
   facets?: { startingZone?: string };
 }
+
+const rewardFormat = new Intl.NumberFormat('en');
 
 export function QuestList({ quests, showStartingZone = false }: {
   quests: readonly QuestListRow[];
@@ -18,7 +21,7 @@ export function QuestList({ quests, showStartingZone = false }: {
     <>
       <p className="quest-progress-count">{done} of {quests.length} complete</p>
       <ol className="quest-list">
-        {quests.map(({ rowId, name, level, facets }) => (
+        {quests.map(({ rowId, name, level, rewards, facets }) => (
           <li key={rowId}>
             <label className="quest-completion">
               <input
@@ -29,6 +32,10 @@ export function QuestList({ quests, showStartingZone = false }: {
               <span>
                 {name} · Level {level}
                 {showStartingZone && facets?.startingZone && ` · ${facets.startingZone}`}
+                <span className="quest-reward-values">
+                  <span>{rewardFormat.format(rewards.gil)} gil</span>
+                  <span>{rewardFormat.format(rewards.experience)} EXP</span>
+                </span>
               </span>
             </label>
           </li>

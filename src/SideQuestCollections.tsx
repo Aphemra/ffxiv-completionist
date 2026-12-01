@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { QuestList } from './QuestList';
+import { QuestList, type QuestListRow } from './QuestList';
 
 interface SideCollection {
   id: string;
   title: string;
-  quests: { rowId: number; name: string; level: number; facets?: { startingZone?: string } }[];
+  quests: QuestListRow[];
 }
 
 const regions = Object.values(import.meta.glob<SideCollection>('./data/quests/side/*.json', {

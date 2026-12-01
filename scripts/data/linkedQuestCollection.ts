@@ -28,9 +28,9 @@ export function createLinkedQuestCollection<Metadata extends { id: string; title
       for (let index = 0; index < rows.length; index += batchSize) {
         const batch = rows.slice(index, index + batchSize);
         const fetched = await fetchQuestRows(rowIds.slice(index, index + batchSize), pins);
-        quests.push(...fetched.map((quest, offset) => {
+        quests.push(...fetched.map(({ rewards, ...quest }, offset) => {
           const [, previousRowIds, nextRowIds, facets] = batch[offset];
-          return { ...quest, previousRowIds, nextRowIds, ...(facets ? { facets } : {}) };
+          return { ...quest, previousRowIds, nextRowIds, ...(facets ? { facets } : {}), rewards };
         }));
       }
       return { ...metadata, source: { provider: 'xivapi', sheet: 'Quest', ...pins }, quests };

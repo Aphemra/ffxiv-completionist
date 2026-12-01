@@ -61,7 +61,7 @@ export async function buildArrCollection(pins: QuestPins) {
   for (let index = 0; index < graph.length; index += batchSize) {
     const batch = graph.slice(index, index + batchSize);
     const rows = await fetchQuestRows(batch.map(({ rowId }) => rowId), pins);
-    quests.push(...rows.map((row, offset) => ({ ...row, ...batch[offset] })));
+    quests.push(...rows.map(({ rewards, ...row }, offset) => ({ ...row, ...batch[offset], rewards })));
   }
 
   const collection = {

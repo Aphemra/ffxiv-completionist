@@ -1,10 +1,10 @@
-import { QuestList } from './QuestList';
+import { QuestList, type QuestListRow } from './QuestList';
 
 interface MsqCollection {
   id: string;
   expansion: string;
   patch: string;
-  quests: { rowId: number; name: string; level: number }[];
+  quests: QuestListRow[];
 }
 
 const snapshots = Object.values(import.meta.glob<MsqCollection>(['./data/quests/msq/*.json', '!./data/quests/msq/2.0.json'], {

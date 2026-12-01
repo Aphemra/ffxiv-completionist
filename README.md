@@ -24,6 +24,8 @@ Check off quests in any collection. Progress is saved in the current browser by 
 
 Quest snapshots live under `src/data/quests/`. Progress is stored separately from the bundled catalog.
 
+Quest lists show gil and base EXP as separate values. Imports calculate base EXP at the quest's listed level using its XIVAPI EXP factor and the pinned `ParamGrow` table. Character-specific scaling and bonuses can change what the game awards.
+
 ## Job and role quests
 
 Job collections use job names as filenames, such as `src/data/quests/jobs/bard.json`. Role collections use expansion and role slugs, such as `src/data/quests/roles/dawntrail-tank.json`. To refresh a collection at its bundled XIVAPI pins, run:

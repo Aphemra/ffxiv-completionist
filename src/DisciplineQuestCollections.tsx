@@ -1,34 +1,19 @@
-import { QuestList } from './QuestList';
+import { QuestList, type QuestListRow } from './QuestList';
 
 interface QuestCollection {
   id: string;
   title: string;
   series?: string;
-  quests: { rowId: number; name: string; level: number }[];
+  quests: QuestListRow[];
 }
 
-const categories = [
-  {
-    title: 'Class quests',
-    snapshots: import.meta.glob<QuestCollection>('./data/quests/classes/*.json', { eager: true, import: 'default' }),
-  },
-  {
-    title: 'Job quests',
-    snapshots: import.meta.glob<QuestCollection>('./data/quests/jobs/*.json', { eager: true, import: 'default' }),
-  },
-  {
-    title: 'Role quests',
-    snapshots: import.meta.glob<QuestCollection>('./data/quests/roles/*.json', { eager: true, import: 'default' }),
-  },
-  {
-    title: 'Crafting quests',
-    snapshots: import.meta.glob<QuestCollection>('./data/quests/crafting/*.json', { eager: true, import: 'default' }),
-  },
-  {
-    title: 'Gathering quests',
-    snapshots: import.meta.glob<QuestCollection>('./data/quests/gathering/*.json', { eager: true, import: 'default' }),
-  },
-];
+const categories = {
+  classes: import.meta.glob<QuestCollection>('./data/quests/classes/*.json', { eager: true, import: 'default' }),
+  jobs: import.meta.glob<QuestCollection>('./data/quests/jobs/*.json', { eager: true, import: 'default' }),
+  roles: import.meta.glob<QuestCollection>('./data/quests/roles/*.json', { eager: true, import: 'default' }),
+  crafting: import.meta.glob<QuestCollection>('./data/quests/crafting/*.json', { eager: true, import: 'default' }),
+  gathering: import.meta.glob<QuestCollection>('./data/quests/gathering/*.json', { eager: true, import: 'default' }),
+};
 
 const deliverySnapshots = Object.values(import.meta.glob<QuestCollection>('./data/quests/deliveries/*.json', {
   eager: true, import: 'default',
@@ -44,24 +29,15 @@ function QuestCollectionList({ collections }: { collections: QuestCollection[] }
   ));
 }
 
-export function DisciplineQuestCollections() {
-  return (
-    <>
-      {categories.map(({ title, snapshots }) => (
-        <details className="quest-preview" key={title}>
-          <summary>{title}</summary>
-          <QuestCollectionList collections={Object.values(snapshots)} />
-        </details>
-      ))}
-      <details className="quest-preview">
-        <summary>Delivery questlines</summary>
-        {deliverySeries.map((series) => (
-          <details className="quest-collection" key={series}>
-            <summary>{series}</summary>
-            <QuestCollectionList collections={deliverySnapshots.filter((collection) => collection.series === series)} />
-          </details>
-        ))}
-      </details>
-    </>
-  );
+export default function DisciplineQuestCollections({ category }: { category: keyof typeof categories | 'deliveries' }) {
+  if (category !== 'deliveries') {
+    return <QuestCollectionList collections={Object.values(categories[category])} />;
+  }
+
+  return deliverySeries.map((series) => (
+    <details className="quest-collection" key={series}>
+      <summary>{series}</summary>
+      <QuestCollectionList collections={deliverySnapshots.filter((collection) => collection.series === series)} />
+    </details>
+  ));
 }
