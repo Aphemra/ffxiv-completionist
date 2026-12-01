@@ -20,6 +20,7 @@ interface Unlock {
 }
 
 interface QuestDetails {
+  expansion?: string;
   items?: RewardItem[];
   choices?: RewardItem[];
   unlocks?: Unlock[];
@@ -42,6 +43,7 @@ type DetailsIndex = Record<string, QuestDetails>;
 
 const DetailsContext = createContext<{
   index: DetailsIndex | null;
+  failed: boolean;
   open: (quest: QuestListRow, trigger: HTMLButtonElement) => void;
 } | null>(null);
 
@@ -186,7 +188,7 @@ export function QuestDetailsProvider({ children }: { children: ReactNode }) {
   );
 
   return (
-    <DetailsContext.Provider value={{ index, open }}>
+    <DetailsContext.Provider value={{ index, failed, open }}>
       {children}
       <dialog className="quest-drawer" ref={dialog} aria-labelledby="quest-drawer-title" onClose={close}>
         <form method="dialog" className="quest-drawer-close"><button ref={closeButton}>Close</button></form>

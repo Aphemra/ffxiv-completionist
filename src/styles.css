@@ -71,6 +71,33 @@ h1 {
   cursor: pointer;
 }
 
+.quest-search-filters,
+.quest-search-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-block: 0.5rem;
+}
+
+.quest-search-filters label {
+  display: grid;
+  gap: 0.25rem;
+  min-inline-size: 0;
+}
+
+.quest-search-filters select {
+  max-inline-size: 100%;
+  font: inherit;
+}
+
+.quest-search-chips button {
+  border: 1px solid #596679;
+  border-radius: 1rem;
+  padding: 0.25rem 0.65rem;
+  font: inherit;
+  cursor: pointer;
+}
+
 .quest-preview .quest-search-context {
   margin-block-start: 0;
   font-size: 0.875rem;

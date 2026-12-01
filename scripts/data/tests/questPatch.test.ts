@@ -51,6 +51,15 @@ test('quest search matches normalized names and distinguishes starting routes', 
   assert.match(search.labels.get(2) ?? '', /Gridania/);
   assert.match(search.labels.get(3) ?? '', /Limsa Lominsa/);
   assert.deepEqual(search.search('...'), []);
+  const details = {
+    '2': { expansion: 'A Realm Reborn', start: { location: { zone: 'New Gridania' } },
+      unlocks: [{ type: 'aether-current' }] },
+  };
+  const filters = { category: 'msq', expansion: 'A Realm Reborn', zone: 'New Gridania', unlock: 'aether-current' };
+  assert.deepEqual(search.search('', { ...filters, completion: 'incomplete' }, new Set(), details)
+    .map(({ rowId }) => rowId), [2]);
+  assert.deepEqual(search.search('close', { ...filters, completion: 'incomplete' }, new Set([2]), details), []);
+  assert.deepEqual(search.options(details).unlock, ['aether-current']);
 });
 
 test('the quest index tracks shared rows and ordered questline membership', () => {
