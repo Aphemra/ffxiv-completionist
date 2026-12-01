@@ -50,7 +50,7 @@ npm run data -- fetch:class archer
 npm run data -- fetch:side gridania-black-shroud
 ```
 
-Snapshots keep XIVAPI quest row IDs, ordered collection membership, and prerequisite links. Class and side quests also carry expansion, starting zone where known, and feature-quest status independently of their collection. Named side questlines reference the same quest rows by ID.
+Snapshots keep XIVAPI quest row IDs, ordered collection membership, and prerequisite links. Class and side quests also carry expansion, starting zone where known, and feature-quest status independently of their collection. In a side-quest region, choose a named questline to browse it in order or return to the full regional list. Both views share the same quest completion state.
 
 ## Crafting, gathering, and delivery questlines
 
