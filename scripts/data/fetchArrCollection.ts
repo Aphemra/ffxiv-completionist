@@ -13,6 +13,8 @@ const startingCities = [
   { name: "Ul'dah", firstRowId: 66104 },
 ];
 
+export const arrCollectionFile = 'msq/2.0.json';
+
 function buildRoutes() {
   const order = new Map(arrQuestGraph.map(([rowId], index) => [rowId, index]));
   const nextRows = new Map(arrQuestGraph);
@@ -73,7 +75,7 @@ export async function buildArrCollection(pins: QuestPins) {
 }
 
 export async function fetchArrCollection() {
-  const collection = await buildArrCollection(await readCollectionPins('arr-2.0-msq.json', initialPins));
-  await writeQuestData('arr-2.0-msq.json', collection);
+  const collection = await buildArrCollection(await readCollectionPins(arrCollectionFile, initialPins));
+  await writeQuestData(arrCollectionFile, collection);
   return collection;
 }

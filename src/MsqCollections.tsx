@@ -5,7 +5,7 @@ interface MsqCollection {
   quests: { rowId: number; name: string; level: number }[];
 }
 
-const snapshots = Object.values(import.meta.glob<MsqCollection>('./data/msq/*.json', {
+const snapshots = Object.values(import.meta.glob<MsqCollection>(['./data/msq/*.json', '!./data/msq/2.0.json'], {
   eager: true,
   import: 'default',
 })).sort((a, b) => a.patch.localeCompare(b.patch, 'en', { numeric: true }));
@@ -22,7 +22,7 @@ export function MsqCollections() {
         <details className="quest-preview" key={expansion}>
           <summary>{expansion}{expansion === 'A Realm Reborn' ? ' patch quests' : ' MSQ'}</summary>
           {patches.map(({ id, patch, quests }) => (
-            <details className="msq-patch" key={id}>
+            <details className="quest-collection" key={id}>
               <summary>Patch {patch} ({quests.length})</summary>
               <ol>
                 {quests.map(({ rowId, name, level }) => (

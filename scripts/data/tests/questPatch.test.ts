@@ -5,6 +5,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import test from 'node:test';
 import type { runQuestPatch } from '../questPatchReview.js';
 import { msqCollections } from '../fetchMsqCollection.js';
+import { jobRoleCollections } from '../fetchJobRoleCollection.js';
+import { arrCollectionFile } from '../fetchArrCollection.js';
 
 interface QuestRow {
   rowId: number;
@@ -16,8 +18,8 @@ interface QuestRow {
 }
 
 const root = new URL('../../../', import.meta.url);
-const bardFile = 'bard-job-quests.json';
-const arrFile = 'arr-2.0-msq.json';
+const bardFile = 'jobs/bard.json';
+const arrFile = arrCollectionFile;
 const target = { version: 'test-patch', schema: 'test-schema', language: 'en' };
 
 async function readBundledCollection(filename: string) {
@@ -28,7 +30,7 @@ test('all reviewed MSQ patches have unique quest coverage and valid links', asyn
   const fileNames = await readdir(new URL('src/data/msq/', root));
   assert.deepEqual(
     fileNames.sort().map((name) => `msq/${name}`),
-    msqCollections.map(({ filename }) => filename).sort(),
+    [arrFile, ...msqCollections.map(({ filename }) => filename)].sort(),
   );
   const allQuests = (JSON.parse(await readBundledCollection(arrFile)) as { quests: QuestRow[] }).quests;
   for (const { filename, rowIds } of msqCollections) {
@@ -77,6 +79,24 @@ test('ARR starting cities converge on a shared quest stored once', async () => {
   assert.deepEqual(byId.get(65781)?.startingCities, starts.map(([city]) => city));
 });
 
+test('job and role snapshots match their definitions and contain unique quest rows', async () => {
+  const files = await Promise.all(['jobs', 'roles'].map(async (category) =>
+    (await readdir(new URL(`src/data/${category}/`, root))).map((name) => `${category}/${name}`),
+  ));
+  assert.deepEqual(files.flat().sort(), jobRoleCollections.map(({ filename }) => filename).sort());
+  assert.deepEqual(files.map((category) => category.length), [23, 17]);
+  const seen = new Set<number>();
+  for (const { filename, rowIds } of jobRoleCollections) {
+    const { quests } = JSON.parse(await readBundledCollection(filename)) as { quests: QuestRow[] };
+    assert.deepEqual(quests.map(({ rowId }) => rowId), rowIds, filename);
+    for (const { rowId } of quests) {
+      assert.ok(!seen.has(rowId), `Repeated job or role quest row ${rowId}`);
+      seen.add(rowId);
+    }
+  }
+  assert.equal(seen.size, 441);
+});
+
 test('a reviewed Bard rebuild survives an incomplete ARR batch and retries safely', async (t) => {
   // Isolate snapshot and review writes from the working tree.
   const prefix = fileURLToPath(new URL('node_modules/quest-patch-test-', root));
@@ -87,24 +107,27 @@ test('a reviewed Bard rebuild survives an incomplete ARR batch and retries safel
 
   await mkdir(new URL('scripts/data/', sandbox), { recursive: true });
   for (const filename of ['checkQuestPatch', 'questPatchReview', 'questCatalogDiff', 'xivapiQuest',
-    'fetchArrCollection', 'fetchBardCollection', 'arrQuestGraph', 'fetchMsqCollection', 'msqDefinitions']) {
+    'fetchArrCollection', 'arrQuestGraph', 'fetchMsqCollection', 'msqDefinitions',
+    'fetchJobRoleCollection', 'jobRoleDefinitions', 'linkedQuestCollection']) {
     await cp(new URL(`scripts/data/${filename}.ts`, root), new URL(`scripts/data/${filename}.ts`, sandbox));
   }
   await writeFile(new URL('package.json', sandbox), '{"type":"module"}');
-  await mkdir(new URL('src/data/', sandbox), { recursive: true });
+  for (const folder of ['msq', 'jobs', 'roles']) {
+    await mkdir(new URL(`src/data/${folder}/`, sandbox), { recursive: true });
+  }
 
   const bard = await readBundledCollection(bardFile);
   const arr = await readBundledCollection(arrFile);
   const snapshot = (file: string) => new URL(`src/data/${file}`, sandbox);
   await writeFile(snapshot(bardFile), bard);
   await writeFile(snapshot(arrFile), arr);
-  await mkdir(new URL('src/data/msq/', sandbox), { recursive: true });
-  const msq = await Promise.all(msqCollections.map(async ({ filename }) => {
+  const collections = [...msqCollections, ...jobRoleCollections.filter(({ filename }) => filename !== bardFile)];
+  const otherCollections = await Promise.all(collections.map(async ({ filename }) => {
     const content = await readBundledCollection(filename);
     await writeFile(snapshot(filename), content);
     return content;
   }));
-  const quests = [bard, arr, ...msq]
+  const quests = [bard, arr, ...otherCollections]
     .flatMap((json) => (JSON.parse(json) as { quests: QuestRow[] }).quests)
     .sort((a, b) => a.rowId - b.rowId);
   const byId = new Map(quests.map((quest) => [quest.rowId, quest]));

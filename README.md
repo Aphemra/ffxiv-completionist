@@ -18,27 +18,16 @@ npm run build
 npm run data -- --help
 ```
 
-## Quest preview
+## Job and role quests
 
-The app displays **To the Bannock** (Quest row `65564`) from `src/data/quest-preview.json`.
-The checked-in snapshot is bundled into the app, so development and builds can use it offline.
-To refresh it from XIVAPI using the game version and schema pinned in the importer, run:
+Job collections use job names as filenames, such as `src/data/jobs/bard.json`. Role collections use expansion and role slugs, such as `src/data/roles/dawntrail-tank.json`. To refresh a collection at its bundled XIVAPI pins, run:
 
 ```bash
-npm run data -- fetch:quest
+npm run data -- fetch:job bard
+npm run data -- fetch:role dawntrail-tank
 ```
 
-The command validates the row before replacing the snapshot. Review any changes to the JSON before committing them.
-
-## Bard quest collection
-
-The app also bundles 18 Bard quests in reviewed questline order. To regenerate the collection from its pinned XIVAPI snapshot, run:
-
-```bash
-npm run data -- fetch:bard
-```
-
-The importer validates every expected row before replacing `src/data/bard-job-quests.json`.
+`fetch:bard` is also available as an alias. Checked-in snapshots let the app use quest data offline.
 
 ## A Realm Reborn 2.0 main scenario
 
@@ -48,10 +37,10 @@ The bundle stores each of the 210 quest rows once, including rows shared across 
 To refresh the quest names and levels from the pinned XIVAPI version, run:
 
 ```bash
-npm run data -- fetch:arr
+npm run data -- fetch:msq 2.0
 ```
 
-The importer uses the reviewed patch 2.0 quest links and replaces the snapshot after every batch passes validation.
+The importer uses the reviewed patch 2.0 quest links and replaces `src/data/msq/2.0.json` after every batch passes validation. `fetch:arr` is also available as an alias.
 
 ## Remaining main scenario
 

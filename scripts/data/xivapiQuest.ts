@@ -94,8 +94,9 @@ export async function fetchQuestRows(rowIds: readonly number[], pins: QuestPins)
 }
 
 export async function writeQuestData(filename: string, data: unknown) {
-  await mkdir(outputDirectory, { recursive: true });
-  await writeJsonAtomically(new URL(filename, outputDirectory), data);
+  const file = new URL(filename, outputDirectory);
+  await mkdir(new URL('.', file), { recursive: true });
+  await writeJsonAtomically(file, data);
 }
 
 export async function writeJsonAtomically(file: URL, data: unknown) {
