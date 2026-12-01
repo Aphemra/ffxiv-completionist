@@ -2,6 +2,7 @@ import { argv, stderr, stdout } from 'node:process';
 import { fetchQuestPreview } from './fetchQuestPreview.js';
 import { fetchBardCollection } from './fetchBardCollection.js';
 import { fetchArrCollection } from './fetchArrCollection.js';
+import { checkQuestPatch } from './checkQuestPatch.js';
 
 const help = `FFXIV Completionist data CLI
 
@@ -11,6 +12,8 @@ Commands:
   fetch:quest  Refresh the pinned quest preview from XIVAPI.
   fetch:bard   Refresh the pinned Bard quest collection from XIVAPI.
   fetch:arr    Refresh the pinned A Realm Reborn 2.0 MSQ from XIVAPI.
+  patch:check <version> <schema>  Report affected quest collections.
+  patch:apply <version> <schema>  Rebuild affected quest collections.
 
 Options:
   -h, --help  Show this help message.
@@ -18,8 +21,21 @@ Options:
 
 const args = argv.slice(2);
 
-if (args.length === 0 || (args.length === 1 && ['-h', '--help'].includes(args[0]))) {
+const [command, version, schema] = args;
+
+if (args.length === 0 || (args.length === 1 && ['-h', '--help'].includes(command))) {
   stdout.write(help);
+} else if (command === 'patch:check' || command === 'patch:apply') {
+  try {
+    if (args.length !== 3 || !version.trim() || !schema.trim() || version.startsWith('-') || schema.startsWith('-')) {
+      throw new Error(`Usage: npm run data -- ${command} <version> <schema>`);
+    }
+    const report = await checkQuestPatch({ version, schema, language: 'en' }, command === 'patch:apply');
+    stdout.write(`${report}\n`);
+  } catch (error) {
+    stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
+    process.exitCode = 1;
+  }
 } else if (args.length === 1 && ['fetch:quest', 'fetch:bard', 'fetch:arr'].includes(args[0])) {
   try {
     if (args[0] === 'fetch:bard') {

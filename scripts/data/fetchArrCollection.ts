@@ -1,7 +1,7 @@
 import { arrQuestGraph } from './arrQuestGraph.js';
-import { fetchQuestRows, writeQuestData } from './xivapiQuest.js';
+import { fetchQuestRows, readCollectionPins, writeQuestData, type QuestPins } from './xivapiQuest.js';
 
-const pins = {
+const initialPins = {
   version: 'c3f948214b90e498',
   schema: 'exdschema@2:rev:cf037c37eff351db4d1ca5952e10cc08c131b828',
   language: 'en',
@@ -51,7 +51,7 @@ function buildRoutes() {
   });
 }
 
-export async function fetchArrCollection() {
+export async function buildArrCollection(pins: QuestPins) {
   const graph = buildRoutes();
   const quests = [];
   const batchSize = 20;
@@ -69,6 +69,11 @@ export async function fetchArrCollection() {
     startingCities: startingCities.map(({ name }) => name),
     quests,
   };
+  return collection;
+}
+
+export async function fetchArrCollection() {
+  const collection = await buildArrCollection(await readCollectionPins('arr-2.0-msq.json', initialPins));
   await writeQuestData('arr-2.0-msq.json', collection);
   return collection;
 }

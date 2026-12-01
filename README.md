@@ -52,3 +52,14 @@ npm run data -- fetch:arr
 ```
 
 The importer uses the reviewed patch 2.0 quest links and replaces the snapshot after every batch passes validation.
+
+## Patch comparison
+
+Supply the canonical XIVAPI game-version and schema pins for the patch. Compare first, then apply the same pins:
+
+```bash
+npm run data -- patch:check "$patch_version" "$patch_schema"
+npm run data -- patch:apply "$patch_version" "$patch_schema"
+```
+
+The comparison covers the currently tracked Bard and ARR quest names and levels, plus local collection order and metadata. Only collections with content changes are rebuilt. Each rebuilt snapshot records the pins used to generate it. ARR route links and collection membership come from reviewed local definitions. New upstream quests and upstream link changes require a separate discovery step. If an expected quest row is missing, the command fails before writing any snapshots.

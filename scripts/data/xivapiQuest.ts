@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { mkdir, rename, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 
 export interface QuestPins {
   version: string;
@@ -91,5 +91,20 @@ export async function writeQuestData(filename: string, data: unknown) {
     await rename(temporaryFile, file);
   } finally {
     await rm(temporaryFile, { force: true });
+  }
+}
+
+export async function readQuestData<T>(filename: string): Promise<T> {
+  return JSON.parse(await readFile(new URL(filename, outputDirectory), 'utf8')) as T;
+}
+
+export async function readCollectionPins(filename: string, fallback: QuestPins) {
+  try {
+    const { source: { version, schema, language } } =
+      await readQuestData<{ source: QuestPins }>(filename);
+    return { version, schema, language };
+  } catch (error) {
+    if (error instanceof Error && 'code' in error && error.code === 'ENOENT') return fallback;
+    throw error;
   }
 }
