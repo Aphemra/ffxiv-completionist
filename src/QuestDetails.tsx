@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import detailsUrl from './data/quests/details.json?url';
 import type { QuestListRow } from './QuestList';
 
@@ -29,7 +29,7 @@ type DetailsIndex = Record<string, QuestDetails>;
 
 const DetailsContext = createContext<{
   index: DetailsIndex | null;
-  open: (quest: QuestListRow) => void;
+  open: (quest: QuestListRow, trigger: HTMLButtonElement) => void;
 } | null>(null);
 
 const number = new Intl.NumberFormat('en');
@@ -70,6 +70,19 @@ export function QuestDetailsProvider({ children }: { children: ReactNode }) {
   const [failed, setFailed] = useState(false);
   const [quest, setQuest] = useState<QuestListRow | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
+  const closeButton = useRef<HTMLButtonElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+
+  function open(next: QuestListRow, button: HTMLButtonElement) {
+    trigger.current = button;
+    setQuest(next);
+  }
+
+  function close() {
+    setQuest(null);
+    trigger.current?.focus();
+    trigger.current = null;
+  }
 
   useEffect(() => {
     const controller = new AbortController();
@@ -87,7 +100,11 @@ export function QuestDetailsProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const panel = dialog.current;
-    if (quest && panel && !panel.open) panel.showModal();
+    if (quest && panel && !panel.open) {
+      panel.showModal();
+      panel.scrollTop = 0;
+      closeButton.current?.focus();
+    }
   }, [quest]);
 
   const details = quest ? index?.[quest.rowId] : undefined;
@@ -99,10 +116,10 @@ export function QuestDetailsProvider({ children }: { children: ReactNode }) {
   );
 
   return (
-    <DetailsContext.Provider value={{ index, open: setQuest }}>
+    <DetailsContext.Provider value={{ index, open }}>
       {children}
-      <dialog className="quest-drawer" ref={dialog} aria-labelledby="quest-drawer-title" onClose={() => setQuest(null)}>
-        <form method="dialog" className="quest-drawer-close"><button>Close</button></form>
+      <dialog className="quest-drawer" ref={dialog} aria-labelledby="quest-drawer-title" onClose={close}>
+        <form method="dialog" className="quest-drawer-close"><button ref={closeButton}>Close</button></form>
         {quest && (
           <>
             <h2 id="quest-drawer-title">{quest.name}</h2>
@@ -139,6 +156,40 @@ export function useQuestDetails() {
   return context;
 }
 
+function RewardGroupBadge({ quest, items, label }: {
+  quest: QuestListRow;
+  items: RewardItem[];
+  label: string;
+}) {
+  const { open } = useQuestDetails();
+  const previewId = useId();
+  const [dismissed, setDismissed] = useState(false);
+  return (
+    <span className="quest-reward-group" onMouseEnter={() => setDismissed(false)}>
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        aria-describedby={previewId}
+        onFocus={() => setDismissed(false)}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') setDismissed(true);
+        }}
+        onClick={(event) => {
+          setDismissed(true);
+          open(quest, event.currentTarget);
+        }}
+      >
+        <span aria-hidden="true">▣ </span>{label}
+      </button>
+      <span id={previewId} role="tooltip" className="quest-reward-preview" data-dismissed={dismissed}>
+        {items.map(({ itemName, quantity }, index) => (
+          <span key={index}>{itemName}{quantity !== null && ` ×${quantity}`}</span>
+        ))}
+      </span>
+    </span>
+  );
+}
+
 export function QuestRewardBadges({ quest }: { quest: QuestListRow }) {
   const { index, open } = useQuestDetails();
   const details = index?.[quest.rowId];
@@ -146,29 +197,23 @@ export function QuestRewardBadges({ quest }: { quest: QuestListRow }) {
   const linkedItems = new Set(unlocks.map(({ rewardItemId }) => rewardItemId));
   const routine = (details?.items ?? []).filter(({ itemId }) => !linkedItems.has(itemId));
   const choices = details?.choices ?? [];
-  const summarize = (items: RewardItem[]) => items.map(({ itemName, quantity }) =>
-    quantity === null ? itemName : `${itemName} ×${quantity}`,
-  ).join(', ');
+  const routineChoices = choices.filter(({ itemId }) => !linkedItems.has(itemId));
 
   return (
     <span className="quest-reward-values">
       <span>{number.format(quest.rewards.gil)} gil</span>
       <span>{number.format(quest.rewards.experience)} EXP</span>
       {unlocks.map((unlock) => (
-        <button type="button" key={unlock.id} onClick={() => open(quest)} title={unlockType(unlock.type)}>
+        <button type="button" key={unlock.id} aria-haspopup="dialog" onClick={(event) => open(quest, event.currentTarget)}>
           <span aria-hidden="true">◇ </span>{unlock.name}
           {unlock.rewardItemId && choices.some(({ itemId }) => itemId === unlock.rewardItemId) && ' (choice)'}
         </button>
       ))}
       {routine.length > 0 && (
-        <button type="button" onClick={() => open(quest)} title={summarize(routine)}>
-          <span aria-hidden="true">▣ </span>{routine.length} {routine.length === 1 ? 'item' : 'items'}
-        </button>
+        <RewardGroupBadge quest={quest} items={routine} label={`${routine.length} ${routine.length === 1 ? 'item' : 'items'}`} />
       )}
-      {choices.length > 0 && (
-        <button type="button" onClick={() => open(quest)} title={summarize(choices)}>
-          <span aria-hidden="true">▣ </span>{choices.length} {choices.length === 1 ? 'choice' : 'choices'}
-        </button>
+      {routineChoices.length > 0 && (
+        <RewardGroupBadge quest={quest} items={routineChoices} label={`${routineChoices.length} ${routineChoices.length === 1 ? 'item choice' : 'item choices'}`} />
       )}
     </span>
   );

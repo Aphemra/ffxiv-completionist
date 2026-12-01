@@ -36,7 +36,7 @@ export function QuestList({ quests, showStartingZone = false }: {
                   {showStartingZone && facets?.startingZone && ` · ${facets.startingZone}`}
                 </span>
               </label>
-              <button type="button" className="quest-details-button" onClick={() => open(quest)} aria-label={`Details for ${name}`}>Details</button>
+              <button type="button" className="quest-details-button" aria-haspopup="dialog" onClick={(event) => open(quest, event.currentTarget)} aria-label={`Details for ${name}`}>Details</button>
               <QuestRewardBadges quest={quest} />
             </li>
           );
