@@ -5,8 +5,9 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import test from 'node:test';
 import type { runQuestPatch } from '../questPatchReview.js';
 import { msqCollections } from '../fetchMsqCollection.js';
-import { jobRoleCollections } from '../fetchJobRoleCollection.js';
+import { classSideCollections, jobRoleCollections } from '../fetchQuestCollection.js';
 import { arrCollectionFile } from '../fetchArrCollection.js';
+import { normalizeQuest } from '../xivapiQuest.js';
 
 interface QuestRow {
   rowId: number;
@@ -25,6 +26,11 @@ const target = { version: 'test-patch', schema: 'test-schema', language: 'en' };
 async function readBundledCollection(filename: string) {
   return readFile(new URL(`src/data/${filename}`, root), 'utf8');
 }
+
+test('the XIVAPI quest-name icon is removed from the display name', () => {
+  const row = { row_id: 1, fields: { Name: '\uE0BE A Quest', ClassJobLevel: [20] } };
+  assert.deepEqual(normalizeQuest(row, 1), { rowId: 1, name: 'A Quest', level: 20 });
+});
 
 test('all reviewed MSQ patches have unique quest coverage and valid links', async () => {
   const fileNames = await readdir(new URL('src/data/msq/', root));
@@ -97,6 +103,37 @@ test('job and role snapshots match their definitions and contain unique quest ro
   assert.equal(seen.size, 441);
 });
 
+test('class and side quests preserve membership, independent facets, and named questlines', async () => {
+  const seen = new Set([...(await readBundledCollection(arrFile).then((json) =>
+    (JSON.parse(json) as { quests: QuestRow[] }).quests.map(({ rowId }) => rowId),
+  )), ...[...msqCollections, ...jobRoleCollections].flatMap(({ rowIds }) => rowIds)]);
+  const expectedFiles = classSideCollections.map(({ filename }) => filename).sort();
+  const actualFiles = (await Promise.all(['classes', 'side'].map(async (folder) =>
+    (await readdir(new URL(`src/data/${folder}/`, root))).map((filename) => `${folder}/${filename}`),
+  ))).flat();
+  assert.deepEqual(actualFiles.sort(), expectedFiles);
+  assert.equal(expectedFiles.length, 53);
+
+  let count = 0;
+  for (const { filename, rowIds } of classSideCollections) {
+    const snapshot = JSON.parse(await readBundledCollection(filename)) as {
+      quests: (QuestRow & { facets?: { expansion?: string } })[];
+      questlines?: { rowIds: number[] }[];
+    };
+    assert.deepEqual(snapshot.quests.map(({ rowId }) => rowId), rowIds, filename);
+    for (const quest of snapshot.quests) {
+      assert.ok(!seen.has(quest.rowId), `Repeated quest row ${quest.rowId}`);
+      assert.ok(quest.facets?.expansion, `Missing expansion for quest row ${quest.rowId}`);
+      seen.add(quest.rowId);
+      count++;
+    }
+    for (const questline of snapshot.questlines ?? []) {
+      assert.ok(questline.rowIds.length > 1 && questline.rowIds.every((id) => rowIds.includes(id)), filename);
+    }
+  }
+  assert.equal(count, 1790);
+});
+
 test('a reviewed Bard rebuild survives an incomplete ARR batch and retries safely', async (t) => {
   // Isolate snapshot and review writes from the working tree.
   const prefix = fileURLToPath(new URL('node_modules/quest-patch-test-', root));
@@ -108,11 +145,11 @@ test('a reviewed Bard rebuild survives an incomplete ARR batch and retries safel
   await mkdir(new URL('scripts/data/', sandbox), { recursive: true });
   for (const filename of ['checkQuestPatch', 'questPatchReview', 'questCatalogDiff', 'xivapiQuest',
     'fetchArrCollection', 'arrQuestGraph', 'fetchMsqCollection', 'msqDefinitions',
-    'fetchJobRoleCollection', 'jobRoleDefinitions', 'linkedQuestCollection']) {
+    'fetchQuestCollection', 'jobRoleDefinitions', 'classSideDefinitions', 'linkedQuestCollection']) {
     await cp(new URL(`scripts/data/${filename}.ts`, root), new URL(`scripts/data/${filename}.ts`, sandbox));
   }
   await writeFile(new URL('package.json', sandbox), '{"type":"module"}');
-  for (const folder of ['msq', 'jobs', 'roles']) {
+  for (const folder of ['msq', 'jobs', 'roles', 'classes', 'side']) {
     await mkdir(new URL(`src/data/${folder}/`, sandbox), { recursive: true });
   }
 
@@ -121,7 +158,9 @@ test('a reviewed Bard rebuild survives an incomplete ARR batch and retries safel
   const snapshot = (file: string) => new URL(`src/data/${file}`, sandbox);
   await writeFile(snapshot(bardFile), bard);
   await writeFile(snapshot(arrFile), arr);
-  const collections = [...msqCollections, ...jobRoleCollections.filter(({ filename }) => filename !== bardFile)];
+  const collections = [
+    ...msqCollections, ...classSideCollections, ...jobRoleCollections.filter(({ filename }) => filename !== bardFile),
+  ];
   const otherCollections = await Promise.all(collections.map(async ({ filename }) => {
     const content = await readBundledCollection(filename);
     await writeFile(snapshot(filename), content);

@@ -1,5 +1,5 @@
 import { argv, stderr, stdout } from 'node:process';
-import { fetchJobRoleCollection } from './fetchJobRoleCollection.js';
+import { fetchQuestCollection } from './fetchQuestCollection.js';
 import { arrCollectionFile, fetchArrCollection } from './fetchArrCollection.js';
 import { fetchMsqCollection } from './fetchMsqCollection.js';
 import { runQuestPatch } from './questPatchReview.js';
@@ -14,6 +14,8 @@ Commands:
   fetch:msq <patch>  Refresh one pinned MSQ collection.
   fetch:job <job>    Refresh one pinned job quest collection.
   fetch:role <role>  Refresh one pinned role quest collection, e.g. dawntrail-tank.
+  fetch:class <class>  Refresh one pinned class quest collection.
+  fetch:side <region>  Refresh one pinned regional side-quest collection.
   patch:check [<version> <schema>]  Review the latest or a specific XIVAPI snapshot.
   patch:apply [<version> <schema>]  Rebuild using reviewed or explicit pins.
 
@@ -24,6 +26,10 @@ Options:
 const args = argv.slice(2);
 
 const [command, version, schema] = args;
+const collectionCommands = new Map<string, Parameters<typeof fetchQuestCollection>[0]>([
+  ['fetch:job', 'job'], ['fetch:role', 'role'], ['fetch:class', 'class'], ['fetch:side', 'side'],
+]);
+const collectionCategory = collectionCommands.get(command);
 
 if (args.length === 0 || (args.length === 1 && ['-h', '--help'].includes(command))) {
   stdout.write(help);
@@ -43,7 +49,7 @@ if (args.length === 0 || (args.length === 1 && ['-h', '--help'].includes(command
   }
 } else if (
   (args.length === 1 && ['fetch:arr', 'fetch:bard'].includes(command)) ||
-  (args.length === 2 && ['fetch:msq', 'fetch:job', 'fetch:role'].includes(command))
+  (args.length === 2 && (command === 'fetch:msq' || collectionCategory))
 ) {
   try {
     if (command === 'fetch:arr' || (command === 'fetch:msq' && version === '2.0')) {
@@ -53,8 +59,8 @@ if (args.length === 0 || (args.length === 1 && ['-h', '--help'].includes(command
       const collection = await fetchMsqCollection(version);
       stdout.write(`Saved ${collection.quests.length} quests to src/data/msq/${collection.patch}.json.\n`);
     } else {
-      const { filename, snapshot } = await fetchJobRoleCollection(
-        command === 'fetch:role' ? 'roles' : 'jobs',
+      const { filename, snapshot } = await fetchQuestCollection(
+        collectionCategory ?? 'job',
         command === 'fetch:bard' ? 'bard' : version,
       );
       stdout.write(`Saved ${snapshot.quests.length} quests to src/data/${filename}.\n`);

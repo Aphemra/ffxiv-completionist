@@ -1,10 +1,13 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import arr from './data/msq/2.0.json';
-import { JobRoleCollections } from './JobRoleCollections';
+import { ClassJobRoleCollections } from './ClassJobRoleCollections';
 import { MsqCollections } from './MsqCollections';
+
+const SideQuestCollections = lazy(() => import('./SideQuestCollections'));
 
 export function App() {
   const [startingCity, setStartingCity] = useState('');
+  const [sideQuestsOpened, setSideQuestsOpened] = useState(false);
   const arrQuests = arr.quests.filter((quest) => quest.startingCities.includes(startingCity));
 
   return (
@@ -30,7 +33,17 @@ export function App() {
         )}
       </details>
       <MsqCollections />
-      <JobRoleCollections />
+      <ClassJobRoleCollections />
+      <details className="quest-preview" onToggle={(event) => {
+        if (event.currentTarget.open) setSideQuestsOpened(true);
+      }}>
+        <summary>Side quests</summary>
+        {sideQuestsOpened && (
+          <Suspense fallback={<p>Loading side quests…</p>}>
+            <SideQuestCollections />
+          </Suspense>
+        )}
+      </details>
     </main>
   );
 }

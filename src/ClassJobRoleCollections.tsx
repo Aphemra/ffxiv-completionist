@@ -6,6 +6,10 @@ interface QuestCollection {
 
 const categories = [
   {
+    title: 'Class quests',
+    snapshots: import.meta.glob<QuestCollection>('./data/classes/*.json', { eager: true, import: 'default' }),
+  },
+  {
     title: 'Job quests',
     snapshots: import.meta.glob<QuestCollection>('./data/jobs/*.json', { eager: true, import: 'default' }),
   },
@@ -15,7 +19,7 @@ const categories = [
   },
 ];
 
-export function JobRoleCollections() {
+export function ClassJobRoleCollections() {
   return categories.map(({ title, snapshots }) => (
     <details className="quest-preview" key={title}>
       <summary>{title}</summary>

@@ -29,6 +29,17 @@ npm run data -- fetch:role dawntrail-tank
 
 `fetch:bard` is also available as an alias. Checked-in snapshots let the app use quest data offline.
 
+## Class and side quests
+
+Class snapshots use class names under `src/data/classes/`. Side-quest snapshots use region names under `src/data/side/`. Browse class quests by class and side quests by region.
+
+```bash
+npm run data -- fetch:class archer
+npm run data -- fetch:side gridania-black-shroud
+```
+
+Snapshots keep XIVAPI quest row IDs, ordered collection membership, and prerequisite links. Class and side quests also carry expansion, starting zone where known, and feature-quest status independently of their collection. Named side questlines reference the same quest rows by ID.
+
 ## A Realm Reborn 2.0 main scenario
 
 Choose a starting city to see its opening quests and the quests reachable afterward.

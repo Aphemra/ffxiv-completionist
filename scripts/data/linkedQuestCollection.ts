@@ -4,6 +4,11 @@ export type LinkedQuestRow = readonly [
   rowId: number,
   previousRowIds: readonly number[],
   nextRowIds: readonly number[],
+  facets?: {
+    expansion?: string;
+    startingZone?: string;
+    featureQuest?: boolean;
+  },
 ];
 
 export function createLinkedQuestCollection<Metadata extends { id: string; title: string }>(
@@ -21,11 +26,10 @@ export function createLinkedQuestCollection<Metadata extends { id: string; title
       for (let index = 0; index < rows.length; index += batchSize) {
         const batch = rows.slice(index, index + batchSize);
         const fetched = await fetchQuestRows(rowIds.slice(index, index + batchSize), pins);
-        quests.push(...fetched.map((quest, offset) => ({
-          ...quest,
-          previousRowIds: batch[offset][1],
-          nextRowIds: batch[offset][2],
-        })));
+        quests.push(...fetched.map((quest, offset) => {
+          const [, previousRowIds, nextRowIds, facets] = batch[offset];
+          return { ...quest, previousRowIds, nextRowIds, ...(facets ? { facets } : {}) };
+        }));
       }
       return { ...metadata, source: { provider: 'xivapi', sheet: 'Quest', ...pins }, quests };
     },

@@ -67,7 +67,9 @@ export function normalizeQuest(row: unknown, rowId: number) {
   const levels = 'ClassJobLevel' in fields ? fields.ClassJobLevel : undefined;
   const level: unknown = Array.isArray(levels) ? levels[0] : undefined;
 
-  if (typeof name !== 'string' || !name.trim()) {
+  // XIVAPI includes an in-game icon before some quest names.
+  const displayName = typeof name === 'string' ? name.trim().replace(/^\uE0BE\s*/, '') : '';
+  if (!displayName) {
     throw new Error('The XIVAPI quest row is missing its name.');
   }
 
@@ -75,7 +77,7 @@ export function normalizeQuest(row: unknown, rowId: number) {
     throw new Error('The XIVAPI quest row has an invalid level.');
   }
 
-  return { rowId, name: name.trim(), level };
+  return { rowId, name: displayName, level };
 }
 
 
