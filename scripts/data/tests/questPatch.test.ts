@@ -252,12 +252,27 @@ test('the bundled catalog covers every reviewed collection with unique quest row
       items?: { itemId: string }[];
       choices?: { itemId: string }[];
       unlocks?: { id: string; type: string; zone?: string; rewardItemId?: string }[];
+      start?: { npc?: { name: string }; location?: { zone: string; x?: number; y?: number } };
+      prerequisites?: { mode: string; quests: { rowId: number; name: string }[] };
+      requiredDuties?: { name: string; relationship: string }[];
+      currency?: { name: string; quantity: number };
+      reputation?: { faction: string; quantity: number };
     }>;
   };
   const currents = new Set<string>();
-  for (const [rowId, { items, choices, unlocks = [] }] of Object.entries(byRowId)) {
+  for (const [rowId, { items, choices, unlocks = [], start, prerequisites, requiredDuties, currency, reputation }] of Object.entries(byRowId)) {
     assert.ok(seen.has(Number(rowId)), `Quest details reference missing row ${rowId}`);
-    assert.ok(items?.length || choices?.length || unlocks.length, `Empty details for row ${rowId}`);
+    assert.ok(start?.npc?.name || start?.location?.zone, `Missing reviewed quest start for row ${rowId}`);
+    if (prerequisites) {
+      assert.ok(['all', 'any'].includes(prerequisites.mode), rowId);
+      assert.ok(prerequisites.quests.length > 0, rowId);
+      for (const prerequisite of prerequisites.quests) {
+        assert.ok(prerequisite.name && seen.has(prerequisite.rowId), rowId);
+      }
+    }
+    for (const duty of requiredDuties ?? []) assert.equal(duty.relationship, 'required', rowId);
+    if (currency) assert.ok(currency.name && Number.isSafeInteger(currency.quantity) && currency.quantity > 0, rowId);
+    if (reputation) assert.ok(reputation.faction && Number.isSafeInteger(reputation.quantity) && reputation.quantity > 0, rowId);
     assert.equal(new Set(unlocks.map(({ id }) => id)).size, unlocks.length, rowId);
     const rewardIds = new Set([...(items ?? []), ...(choices ?? [])].map(({ itemId }) => itemId));
     for (const { id, type, zone, rewardItemId } of unlocks) {
@@ -269,6 +284,11 @@ test('the bundled catalog covers every reviewed collection with unique quest row
     }
   }
   assert.equal(currents.size, 151);
+  assert.equal(Object.keys(byRowId).length, seen.size);
+  assert.equal(byRowId['65564'].start?.location?.zone, 'New Gridania');
+  assert.equal(byRowId['66621'].prerequisites?.quests[0].rowId, 65612);
+  assert.deepEqual(byRowId['66219'].currency, { name: 'Serpent Seal', quantity: 300 });
+  assert.deepEqual(byRowId['66793'].reputation, { faction: 'sylphs', quantity: 10 });
 });
 
 test('a reviewed Bard rebuild survives an incomplete ARR batch and retries safely', async (t) => {

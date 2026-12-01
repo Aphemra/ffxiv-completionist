@@ -23,6 +23,19 @@ interface QuestDetails {
   items?: RewardItem[];
   choices?: RewardItem[];
   unlocks?: Unlock[];
+  start?: { npc?: { name: string }; location?: { zone: string; x?: number; y?: number } };
+  prerequisites?: { mode: 'all' | 'any'; quests: { rowId: number; name: string }[] };
+  requirements?: { classJobName: string; level?: number }[];
+  requiredDuties?: {
+    id: string;
+    name: string;
+    level: number;
+    minimumItemLevel?: number;
+    partySize?: number;
+    levelSync?: number;
+  }[];
+  currency?: { name: string; quantity: number };
+  reputation?: { faction: string; quantity: number };
 }
 
 type DetailsIndex = Record<string, QuestDetails>;
@@ -36,6 +49,63 @@ const number = new Intl.NumberFormat('en');
 
 function unlockType(type: string) {
   return type === 'aether-current' ? 'Aether Current' : type.replaceAll('-', ' ');
+}
+
+function QuestRequirements({ details }: { details: QuestDetails }) {
+  const { start, prerequisites, requirements = [], requiredDuties = [] } = details;
+  const location = start?.location;
+  return (
+    <>
+      {start && (
+        <section>
+          <h3>Quest start</h3>
+          <p>
+            {start.npc?.name}
+            {start.npc && location && ' · '}
+            {location?.zone}
+            {location?.x != null && location.y != null && ` (X: ${location.x}, Y: ${location.y})`}
+          </p>
+        </section>
+      )}
+      {(prerequisites || requirements.length > 0 || requiredDuties.length > 0) && (
+        <section>
+          <h3>Requirements</h3>
+          {prerequisites && (
+            <>
+              <p>{prerequisites.quests.length > 1
+                ? prerequisites.mode === 'any' ? 'Complete any of these quests.' : 'Complete all of these quests.'
+                : 'Complete this quest.'}</p>
+              <ul>
+                {prerequisites.quests.map(({ rowId, name }) => <li key={rowId}>{name}</li>)}
+              </ul>
+            </>
+          )}
+          {requirements.length > 0 && (
+            <ul>
+              {requirements.map(({ classJobName, level }, index) => (
+                <li key={index}>{classJobName}{level != null && ` · Level ${level}`}</li>
+              ))}
+            </ul>
+          )}
+          {requiredDuties.length > 0 && (
+            <>
+              <p>Required duties</p>
+              <ul>
+                {requiredDuties.map(({ id, name, level, minimumItemLevel, partySize, levelSync }) => (
+                  <li key={id}>
+                    {name} · Level {level}
+                    {minimumItemLevel != null && ` · Minimum item level ${minimumItemLevel}`}
+                    {partySize != null && ` · Party size ${partySize}`}
+                    {levelSync != null && ` · Sync level ${levelSync}`}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </section>
+      )}
+    </>
+  );
 }
 
 function ItemRewards({ title, items, unlocks }: {
@@ -126,7 +196,17 @@ export function QuestDetailsProvider({ children }: { children: ReactNode }) {
             <p>Level {quest.level}{quest.facets?.startingZone && ` · ${quest.facets.startingZone}`}</p>
             <p>{number.format(quest.rewards.gil)} gil · {number.format(quest.rewards.experience)} base EXP</p>
             {!index && <p role="status">{failed ? 'Quest details could not be loaded.' : 'Loading quest details…'}</p>}
-            {index && !details && <p>No additional reviewed rewards or unlocks.</p>}
+            {index && !details && <p>No additional reviewed details.</p>}
+            {details && <QuestRequirements details={details} />}
+            {(details?.currency || details?.reputation) && (
+              <section>
+                <h3>Currency and reputation</h3>
+                <ul>
+                  {details.currency && <li>{number.format(details.currency.quantity)} {details.currency.name}</li>}
+                  {details.reputation && <li>{number.format(details.reputation.quantity)} reputation with the {details.reputation.faction}</li>}
+                </ul>
+              </section>
+            )}
             {directUnlocks.length > 0 && (
               <section>
                 <h3>Unlocks</h3>
