@@ -1,8 +1,13 @@
+import quest from './data/quest-preview.json';
+
 export function App() {
   return (
     <main>
       <h1>FFXIV Completionist</h1>
-      <p>The 2.0 app is running. Quest data will appear here once it’s connected.</p>
+      <article className="quest-preview">
+        <h2>{quest.name}</h2>
+        <p>Level {quest.level}</p>
+      </article>
     </main>
   );
 }

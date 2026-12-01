@@ -17,3 +17,15 @@ Open the URL Vite prints. To build the app and check the data CLI:
 npm run build
 npm run data -- --help
 ```
+
+## Quest preview
+
+The app displays **To the Bannock** (Quest row `65564`) from `src/data/quest-preview.json`.
+The checked-in snapshot is bundled into the app, so development and builds can use it offline.
+To refresh it from XIVAPI using the game version and schema pinned in the importer, run:
+
+```bash
+npm run data -- fetch:quest
+```
+
+The command validates the row before replacing the snapshot. Review any changes to the JSON before committing them.
