@@ -1,0 +1,83 @@
+import { randomUUID } from 'node:crypto';
+import { mkdir, rename, rm, writeFile } from 'node:fs/promises';
+
+export interface QuestPins {
+  version: string;
+  schema: string;
+  language: string;
+}
+
+export async function requestQuestData(path: string, pins: QuestPins, rowIds?: string) {
+  const url = new URL(`https://v2.xivapi.com/api/sheet/Quest${path}`);
+  url.search = new URLSearchParams({
+    ...pins,
+    fields: 'Name,ClassJobLevel',
+    ...(rowIds ? { rows: rowIds } : {}),
+  }).toString();
+
+  let data: unknown;
+  try {
+    const response = await fetch(url, { signal: AbortSignal.timeout(30_000) });
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status} ${response.statusText}`.trim());
+    }
+    data = await response.json();
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    throw new Error(`Could not fetch quest data from XIVAPI: ${message}`, { cause: error });
+  }
+
+  if (
+    typeof data !== 'object' || data === null ||
+    !('version' in data) || data.version !== pins.version ||
+    !('schema' in data) || data.schema !== pins.schema
+  ) {
+    throw new Error('XIVAPI returned an unexpected game version or schema.');
+  }
+
+  return data;
+}
+
+export function normalizeQuest(row: unknown, rowId: number) {
+  if (
+    typeof row !== 'object' || row === null ||
+    !('row_id' in row) || row.row_id !== rowId
+  ) {
+    throw new Error('XIVAPI returned an unexpected quest row.');
+  }
+
+  if (!('fields' in row) || typeof row.fields !== 'object' || row.fields === null) {
+    throw new Error('The XIVAPI quest row is missing its fields.');
+  }
+
+  const { fields } = row;
+  const name = 'Name' in fields ? fields.Name : undefined;
+  const levels = 'ClassJobLevel' in fields ? fields.ClassJobLevel : undefined;
+  const level: unknown = Array.isArray(levels) ? levels[0] : undefined;
+
+  if (typeof name !== 'string' || !name.trim()) {
+    throw new Error('The XIVAPI quest row is missing its name.');
+  }
+
+  if (typeof level !== 'number' || !Number.isInteger(level) || level < 1) {
+    throw new Error('The XIVAPI quest row has an invalid level.');
+  }
+
+  return { rowId, name: name.trim(), level };
+}
+
+
+const outputDirectory = new URL('../../src/data/', import.meta.url);
+
+export async function writeQuestData(filename: string, data: unknown) {
+  const file = new URL(filename, outputDirectory);
+  const temporaryFile = new URL(`.${filename}-${randomUUID()}.tmp`, outputDirectory);
+
+  await mkdir(outputDirectory, { recursive: true });
+  try {
+    await writeFile(temporaryFile, `${JSON.stringify(data, null, 2)}\n`, 'utf8');
+    await rename(temporaryFile, file);
+  } finally {
+    await rm(temporaryFile, { force: true });
+  }
+}

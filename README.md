@@ -29,3 +29,13 @@ npm run data -- fetch:quest
 ```
 
 The command validates the row before replacing the snapshot. Review any changes to the JSON before committing them.
+
+## Bard quest collection
+
+The app also bundles 18 Bard quests in reviewed questline order. To regenerate the collection from its pinned XIVAPI snapshot, run:
+
+```bash
+npm run data -- fetch:bard
+```
+
+The importer validates every expected row before replacing `src/data/bard-job-quests.json`.
