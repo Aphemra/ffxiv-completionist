@@ -39,8 +39,10 @@ test('quest search matches normalized names and distinguishes starting routes', 
     id: 'arr',
     title: 'ARR MSQ',
     category: 'msq',
+    patch: '2.0',
+    expansion: 'A Realm Reborn',
     quests: [
-      { ...row, rowId: 1, name: 'Close to Home Again' },
+      { ...row, rowId: 1, name: 'Close to Home Again', level: 2 },
       { ...row, rowId: 2, name: 'Close to Home', startingCities: ['Gridania'] },
       { ...row, rowId: 3, name: 'Close to Home', startingCities: ['Limsa Lominsa'] },
       { ...row, rowId: 4, name: 'A Café’s Secret' },
@@ -60,6 +62,11 @@ test('quest search matches normalized names and distinguishes starting routes', 
     .map(({ rowId }) => rowId), [2]);
   assert.deepEqual(search.search('close', { ...filters, completion: 'incomplete' }, new Set([2]), details), []);
   assert.deepEqual(search.options(details).unlock, ['aether-current']);
+  assert.deepEqual(search.options(details).zone, []);
+  assert.deepEqual(search.options(details, { region: 'The Black Shroud', expansion: 'A Realm Reborn' }).zone, ['New Gridania']);
+  assert.deepEqual(search.options(details, { expansion: 'A Realm Reborn' }).patch, ['2.0']);
+  assert.deepEqual(search.search('', { region: 'The Black Shroud', patch: '2.0' }, new Set(), details)
+    .map(({ rowId }) => rowId), [2]);
 });
 
 test('the quest index tracks shared rows and ordered questline membership', () => {

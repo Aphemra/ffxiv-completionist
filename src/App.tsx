@@ -31,35 +31,38 @@ export function App() {
 function QuestBrowser() {
   const { label } = useCollectionProgress();
   const [startingCity, setStartingCity] = useState('');
+  const [searchActive, setSearchActive] = useState(false);
   const arrQuests = arrCollection.quests.filter((quest) => quest.startingCities?.includes(startingCity));
 
   return (
     <main>
       <h1>FFXIV Completionist</h1>
-      <QuestSearch />
-      <QuestBrowseProgress>
-        <details className="quest-preview">
-          <summary>{arrCollection.title} ({label(startingCity ? arrQuests : arrCollection.quests)})</summary>
-          <p>
-            <label>
-              Starting city{' '}
-              <select value={startingCity} onChange={(event) => setStartingCity(event.target.value)}>
-                <option value="">Select a city</option>
-                {arrCollection.startingCities?.map((city) => <option key={city}>{city}</option>)}
-              </select>
-            </label>
-          </p>
-          {startingCity && <QuestList quests={arrQuests} />}
-        </details>
-        <MsqCollections />
-        {disciplinePanels.map(([category, title]) => (
-          <DeferredQuestPanel key={category} title={title}><DisciplineQuestCollections category={category} /></DeferredQuestPanel>
-        ))}
-        <DeferredQuestPanel title="Side quests"><SideQuestCollections /></DeferredQuestPanel>
-        <DeferredQuestPanel title="Relics"><StoryQuestCollections category="relics" /></DeferredQuestPanel>
-        <DeferredQuestPanel title="Allied societies"><StoryQuestCollections category="societies" /></DeferredQuestPanel>
-        <DeferredQuestPanel title="Side stories"><StoryQuestCollections category="side-stories" /></DeferredQuestPanel>
-      </QuestBrowseProgress>
+      <QuestSearch onActiveChange={setSearchActive} />
+      <div hidden={searchActive}>
+        <QuestBrowseProgress>
+          <details className="quest-preview">
+            <summary>{arrCollection.title} ({label(startingCity ? arrQuests : arrCollection.quests)})</summary>
+            <p>
+              <label>
+                Starting city{' '}
+                <select value={startingCity} onChange={(event) => setStartingCity(event.target.value)}>
+                  <option value="">Select a city</option>
+                  {arrCollection.startingCities?.map((city) => <option key={city}>{city}</option>)}
+                </select>
+              </label>
+            </p>
+            {startingCity && <QuestList quests={arrQuests} />}
+          </details>
+          <MsqCollections />
+          {disciplinePanels.map(([category, title]) => (
+            <DeferredQuestPanel key={category} title={title}><DisciplineQuestCollections category={category} /></DeferredQuestPanel>
+          ))}
+          <DeferredQuestPanel title="Side quests"><SideQuestCollections /></DeferredQuestPanel>
+          <DeferredQuestPanel title="Relics"><StoryQuestCollections category="relics" /></DeferredQuestPanel>
+          <DeferredQuestPanel title="Allied societies"><StoryQuestCollections category="societies" /></DeferredQuestPanel>
+          <DeferredQuestPanel title="Side stories"><StoryQuestCollections category="side-stories" /></DeferredQuestPanel>
+        </QuestBrowseProgress>
+      </div>
     </main>
   );
 }

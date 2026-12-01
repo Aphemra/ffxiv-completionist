@@ -26,7 +26,7 @@ function loadSearch() {
   return pendingSearch;
 }
 
-export function QuestSearch() {
+export function QuestSearch({ onActiveChange }: { onActiveChange: (active: boolean) => void }) {
   const [query, setQuery] = useState('');
   const [filters, setFilters] = useState<QuestFilters>({});
   const [filtersOpened, setFiltersOpened] = useState(false);
@@ -41,6 +41,8 @@ export function QuestSearch() {
   const hasCriteria = Boolean(normalizeQuestSearch(query)) || activeFields.length > 0;
   const needsIndex = hasCriteria || filtersOpened;
 
+  useEffect(() => { onActiveChange(hasCriteria); }, [hasCriteria, onActiveChange]);
+
   useEffect(() => {
     if (!needsIndex || index) return;
     let active = true;
@@ -51,12 +53,16 @@ export function QuestSearch() {
     return () => { active = false; };
   }, [needsIndex, index, attempt]);
 
-  const options = useMemo(() => index?.options(details), [index, details]);
+  const options = useMemo(() => index?.options(details, filters), [index, details, filters]);
   const results = useMemo(() => index?.search(deferredQuery, filters, completed, details) ?? [],
     [index, deferredQuery, filters, completed, details]);
 
   function setFilter(field: keyof QuestFilters, value: string) {
-    setFilters((current) => ({ ...current, [field]: value }));
+    setFilters((current) => ({
+      ...current, [field]: value,
+      ...(field === 'region' ? { zone: '' } : {}),
+      ...(field === 'expansion' ? { patch: '' } : {}),
+    }));
     setLimit(pageSize);
   }
 
@@ -84,12 +90,14 @@ export function QuestSearch() {
               {questFilterFields[field]}
               <select value={filters[field] ?? ''} onChange={(event) => setFilter(field, event.currentTarget.value)}
                 disabled={!options?.[field].length || (!details && field !== 'completion' && field !== 'category')}>
-                <option value="">Any</option>
+                <option value="">{field === 'patch' && !filters.expansion ? 'Choose an expansion'
+                  : field === 'zone' && !filters.region ? 'Choose a region' : 'Any'}</option>
                 {options?.[field].map((value) => <option key={value} value={value}>{optionLabel(value)}</option>)}
               </select>
             </label>
           ))}
         </div>
+        {filters.expansion && <p>Patch filtering covers main scenario quests with a known patch.</p>}
       </details>
       {activeFields.length > 0 && (
         <div className="quest-search-chips" aria-label="Active filters">
