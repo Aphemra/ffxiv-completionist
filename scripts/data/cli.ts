@@ -2,6 +2,7 @@ import { argv, stderr, stdout } from 'node:process';
 import { fetchQuestPreview } from './fetchQuestPreview.js';
 import { fetchBardCollection } from './fetchBardCollection.js';
 import { fetchArrCollection } from './fetchArrCollection.js';
+import { fetchMsqCollection } from './fetchMsqCollection.js';
 import { runQuestPatch } from './questPatchReview.js';
 
 const help = `FFXIV Completionist data CLI
@@ -12,6 +13,7 @@ Commands:
   fetch:quest  Refresh the pinned quest preview from XIVAPI.
   fetch:bard   Refresh the pinned Bard quest collection from XIVAPI.
   fetch:arr    Refresh the pinned A Realm Reborn 2.0 MSQ from XIVAPI.
+  fetch:msq <patch>  Refresh one pinned MSQ collection, starting with patch 2.1.
   patch:check [<version> <schema>]  Review the latest or a specific XIVAPI snapshot.
   patch:apply [<version> <schema>]  Rebuild using reviewed or explicit pins.
 
@@ -35,6 +37,14 @@ if (args.length === 0 || (args.length === 1 && ['-h', '--help'].includes(command
     const pins = args.length === 3 ? { version, schema, language: 'en' } : undefined;
     const report = await runQuestPatch(command === 'patch:apply', pins);
     stdout.write(`${report}\n`);
+  } catch (error) {
+    stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
+    process.exitCode = 1;
+  }
+} else if (args.length === 2 && command === 'fetch:msq') {
+  try {
+    const snapshot = await fetchMsqCollection(version);
+    stdout.write(`Saved ${snapshot.quests.length} quests to src/data/msq/${snapshot.patch}.json.\n`);
   } catch (error) {
     stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
     process.exitCode = 1;

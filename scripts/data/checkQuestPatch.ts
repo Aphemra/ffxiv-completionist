@@ -4,10 +4,12 @@ import { buildArrCollection } from './fetchArrCollection.js';
 import { bardQuestRowIds, buildBardCollection } from './fetchBardCollection.js';
 import { readQuestData, type QuestPins } from './xivapiQuest.js';
 import { diffQuestCatalog, fetchQuestCatalog } from './questCatalogDiff.js';
+import { msqCollections } from './fetchMsqCollection.js';
 
 const collections = [
   { filename: 'bard-job-quests.json', build: buildBardCollection, rowIds: bardQuestRowIds },
   { filename: 'arr-2.0-msq.json', build: buildArrCollection, rowIds: arrQuestGraph.map(([rowId]) => rowId) },
+  ...msqCollections,
 ];
 
 export async function planQuestPatch(pins: QuestPins) {
@@ -49,7 +51,10 @@ export async function planQuestPatch(pins: QuestPins) {
       const baselineCatalog = await loadCatalog(before.source);
       report.push(diffQuestCatalog(baselineCatalog, targetCatalog, (rowId, kind) => {
         const tracked = owners.get(rowId);
-        if (tracked?.size) return ` — review: ${[...tracked].join(', ')}`;
+        if (tracked?.size) {
+          const label = kind === 'added' ? 'already tracked in' : 'review';
+          return ` — ${label}: ${[...tracked].join(', ')}`;
+        }
         if (kind !== 'added') return '';
         const candidates = new Set(dependentOwners.get(rowId));
         for (const prerequisite of targetCatalog.get(rowId)?.prerequisites ?? []) {

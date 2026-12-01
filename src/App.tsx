@@ -2,6 +2,7 @@ import { useState } from 'react';
 import arr from './data/arr-2.0-msq.json';
 import bard from './data/bard-job-quests.json';
 import quest from './data/quest-preview.json';
+import { MsqCollections } from './MsqCollections';
 
 export function App() {
   const [startingCity, setStartingCity] = useState('');
@@ -41,6 +42,7 @@ export function App() {
           </ol>
         )}
       </details>
+      <MsqCollections />
     </main>
   );
 }

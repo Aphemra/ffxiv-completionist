@@ -1,15 +1,17 @@
 import assert from 'node:assert/strict';
-import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import test from 'node:test';
 import type { runQuestPatch } from '../questPatchReview.js';
+import { msqCollections } from '../fetchMsqCollection.js';
 
 interface QuestRow {
   rowId: number;
   name: string;
   level: number;
   nextRowIds?: number[];
+  previousRowIds?: number[];
   startingCities?: string[];
 }
 
@@ -21,6 +23,28 @@ const target = { version: 'test-patch', schema: 'test-schema', language: 'en' };
 async function readBundledCollection(filename: string) {
   return readFile(new URL(`src/data/${filename}`, root), 'utf8');
 }
+
+test('all reviewed MSQ patches have unique quest coverage and valid links', async () => {
+  const fileNames = await readdir(new URL('src/data/msq/', root));
+  assert.deepEqual(
+    fileNames.sort().map((name) => `msq/${name}`),
+    msqCollections.map(({ filename }) => filename).sort(),
+  );
+  const allQuests = (JSON.parse(await readBundledCollection(arrFile)) as { quests: QuestRow[] }).quests;
+  for (const { filename, rowIds } of msqCollections) {
+    const { quests } = JSON.parse(await readBundledCollection(filename)) as { quests: QuestRow[] };
+    assert.deepEqual(quests.map(({ rowId }) => rowId), rowIds, filename);
+    allQuests.push(...quests);
+  }
+  const ids = new Set(allQuests.map(({ rowId }) => rowId));
+  assert.equal(ids.size, allQuests.length);
+  assert.equal(ids.size, 1045);
+  for (const { rowId, previousRowIds, nextRowIds } of allQuests) {
+    for (const link of [...previousRowIds ?? [], ...nextRowIds ?? []]) {
+      assert.ok(ids.has(link), `MSQ row ${rowId} links to missing row ${link}`);
+    }
+  }
+});
 
 test('ARR starting cities converge on a shared quest stored once', async () => {
   const { quests } = JSON.parse(await readBundledCollection(arrFile)) as { quests: QuestRow[] };
@@ -63,7 +87,7 @@ test('a reviewed Bard rebuild survives an incomplete ARR batch and retries safel
 
   await mkdir(new URL('scripts/data/', sandbox), { recursive: true });
   for (const filename of ['checkQuestPatch', 'questPatchReview', 'questCatalogDiff', 'xivapiQuest',
-    'fetchArrCollection', 'fetchBardCollection', 'arrQuestGraph']) {
+    'fetchArrCollection', 'fetchBardCollection', 'arrQuestGraph', 'fetchMsqCollection', 'msqDefinitions']) {
     await cp(new URL(`scripts/data/${filename}.ts`, root), new URL(`scripts/data/${filename}.ts`, sandbox));
   }
   await writeFile(new URL('package.json', sandbox), '{"type":"module"}');
@@ -74,12 +98,21 @@ test('a reviewed Bard rebuild survives an incomplete ARR batch and retries safel
   const snapshot = (file: string) => new URL(`src/data/${file}`, sandbox);
   await writeFile(snapshot(bardFile), bard);
   await writeFile(snapshot(arrFile), arr);
-  const quests = [bard, arr]
+  await mkdir(new URL('src/data/msq/', sandbox), { recursive: true });
+  const msq = await Promise.all(msqCollections.map(async ({ filename }) => {
+    const content = await readBundledCollection(filename);
+    await writeFile(snapshot(filename), content);
+    return content;
+  }));
+  const quests = [bard, arr, ...msq]
     .flatMap((json) => (JSON.parse(json) as { quests: QuestRow[] }).quests)
     .sort((a, b) => a.rowId - b.rowId);
   const byId = new Map(quests.map((quest) => [quest.rowId, quest]));
   const changedRow = 66621;
+  const msqPatch = msqCollections[0];
+  const changedMsqRow = msqPatch.rowIds[0];
   let levelIncrease = 1;
+  let msqLevelIncrease = 0;
   let failArr = false;
 
   t.mock.method(globalThis, 'fetch', async (url: URL) => {
@@ -95,7 +128,8 @@ test('a reviewed Bard rebuild survives an incomplete ARR batch and retries safel
       : ids.split(',').map(Number).map((id) => {
         const quest = byId.get(id);
         assert.ok(quest);
-        const level = quest.level + (id === changedRow ? levelIncrease : 0);
+        const level = quest.level + (id === changedRow ? levelIncrease : 0) +
+          (id === changedMsqRow ? msqLevelIncrease : 0);
         return { row_id: id, fields: { Name: quest.name, ClassJobLevel: [level] } };
       });
     if (ids !== null && failArr && rows.some(({ row_id }) => row_id === 70058)) rows.pop();
@@ -124,4 +158,13 @@ test('a reviewed Bard rebuild survives an incomplete ARR batch and retries safel
   assert.equal(updated.quests.find((quest: QuestRow) => quest.rowId === changedRow).level,
     byId.get(changedRow)!.level + 1);
   assert.match(await run(false), /0 collection\(s\) would be rebuilt/);
+
+  const updatedBard = await readFile(snapshot(bardFile), 'utf8');
+  msqLevelIncrease = 1;
+  assert.match(await run(false), /1 collection\(s\) would be rebuilt/);
+  assert.match(await run(true), /1 collection\(s\) rebuilt/);
+  const updatedMsq = JSON.parse(await readFile(snapshot(msqPatch.filename), 'utf8'));
+  assert.equal(updatedMsq.quests[0].level, byId.get(changedMsqRow)!.level + 1);
+  assert.equal(await readFile(snapshot(bardFile), 'utf8'), updatedBard);
+  assert.equal(await readFile(snapshot(arrFile), 'utf8'), arr);
 });

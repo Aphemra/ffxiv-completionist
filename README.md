@@ -53,6 +53,16 @@ npm run data -- fetch:arr
 
 The importer uses the reviewed patch 2.0 quest links and replaces the snapshot after every batch passes validation.
 
+## Remaining main scenario
+
+The other MSQ collections cover patches 2.1 through 7.56. The app groups them by expansion and patch. Each collection has its own pinned snapshot and participates in patch checks and targeted rebuilds.
+
+```bash
+npm run data -- fetch:msq 3.0
+```
+
+Patch membership, order, and links are based on the reviewed quest exports. The refresh updates quest names and levels from XIVAPI.
+
 ## Patch comparison
 
 Check the latest XIVAPI snapshot, review the report, then apply its pins:
