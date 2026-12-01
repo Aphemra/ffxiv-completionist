@@ -8,6 +8,7 @@ import { msqCollections } from '../fetchMsqCollection.js';
 import { classSideCollections, jobRoleCollections, questCollections, storyQuestCollections, tradeQuestCollections } from '../fetchQuestCollection.js';
 import { arrCollectionFile } from '../fetchArrCollection.js';
 import { normalizeQuest } from '../xivapiQuest.js';
+import { buildQuestIndex } from '../../../src/questIndex.js';
 import {
   questCompletionPrefix, readQuestProgress, writeQuestCompletion,
 } from '../../../src/questProgressStorage.js';
@@ -30,6 +31,23 @@ const target = { version: 'test-patch', schema: 'test-schema', language: 'en' };
 async function readBundledCollection(filename: string) {
   return readFile(new URL(`src/data/quests/${filename}`, root), 'utf8');
 }
+
+test('the quest index tracks shared rows and ordered questline membership', () => {
+  const quest = { rowId: 1, name: 'Quest', level: 1, rewards: { gil: 0, experience: 0 } };
+  const second = { ...quest, rowId: 2 };
+  const index = buildQuestIndex([
+    { id: 'region', title: 'Region', category: 'side', quests: [quest, second],
+      questlines: [{ id: 'chain', title: 'Chain', rowIds: [2, 1] }] },
+    { id: 'other', title: 'Other view', category: 'side', quests: [quest] },
+  ]);
+  assert.equal(index.questsById.size, 2);
+  assert.equal(index.questsById.get(1), quest);
+  assert.deepEqual(index.questlinesById.get('chain')?.rowIds, [2, 1]);
+  assert.deepEqual(index.membershipsByRowId.get(1), [
+    { collectionId: 'region', questlineIds: ['chain'] },
+    { collectionId: 'other', questlineIds: [] },
+  ]);
+});
 
 async function questCollectionFolders() {
   const entries = await readdir(new URL('src/data/quests/', root), { withFileTypes: true });

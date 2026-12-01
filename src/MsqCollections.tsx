@@ -1,16 +1,9 @@
-import { QuestList, type QuestListRow } from './QuestList';
+import { QuestList } from './QuestList';
+import { msqIndex } from './questCatalog';
 
-interface MsqCollection {
-  id: string;
-  expansion: string;
-  patch: string;
-  quests: QuestListRow[];
-}
-
-const snapshots = Object.values(import.meta.glob<MsqCollection>(['./data/quests/msq/*.json', '!./data/quests/msq/2.0.json'], {
-  eager: true,
-  import: 'default',
-})).sort((a, b) => a.patch.localeCompare(b.patch, 'en', { numeric: true }));
+const snapshots = [...msqIndex.collectionsById.values()]
+  .filter((collection) => collection.patch && collection.patch !== '2.0')
+  .sort((a, b) => (a.patch ?? '').localeCompare(b.patch ?? '', 'en', { numeric: true }));
 
 const expansions = [...new Set(snapshots.map(({ expansion }) => expansion))].map((expansion) => ({
   expansion,

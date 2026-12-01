@@ -1,13 +1,9 @@
 import { QuestRewardBadges, useQuestDetails } from './QuestDetails';
 import { useQuestProgress } from './QuestProgress';
 
-export interface QuestListRow {
-  rowId: number;
-  name: string;
-  level: number;
-  rewards: { gil: number; experience: number };
-  facets?: { startingZone?: string };
-}
+import type { QuestListRow } from './questIndex';
+
+export type { QuestListRow } from './questIndex';
 
 export function QuestList({ quests, showStartingZone = false }: {
   quests: readonly QuestListRow[];

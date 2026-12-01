@@ -1,20 +1,12 @@
-import { useState } from 'react';
-import { QuestList, type QuestListRow } from './QuestList';
-
-interface SideCollection {
-  id: string;
-  title: string;
-  quests: QuestListRow[];
-}
-
-const regions = Object.values(import.meta.glob<SideCollection>('./data/quests/side/*.json', {
-  eager: true,
-  import: 'default',
-})).sort((a, b) => a.title.localeCompare(b.title));
+import { use, useState } from 'react';
+import { QuestList } from './QuestList';
+import { loadQuestCategory } from './questCatalog';
 
 export default function SideQuestCollections() {
   const [regionId, setRegionId] = useState('');
-  const region = regions.find(({ id }) => id === regionId);
+  const { collectionsById } = use(loadQuestCategory('side'));
+  const regions = [...collectionsById.values()].sort((a, b) => a.title.localeCompare(b.title));
+  const region = collectionsById.get(regionId);
   return (
     <>
       <p>

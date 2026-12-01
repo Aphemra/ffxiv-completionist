@@ -1,22 +1,12 @@
-import { useState } from 'react';
-import { QuestList, type QuestListRow } from './QuestList';
+import { use, useState } from 'react';
+import { QuestList } from './QuestList';
+import { loadQuestCategory } from './questCatalog';
 
-interface QuestCollection {
-  id: string;
-  title: string;
-  quests: QuestListRow[];
-}
-
-const collections = {
-  relics: import.meta.glob<QuestCollection>('./data/quests/relics/*.json', { eager: true, import: 'default' }),
-  societies: import.meta.glob<QuestCollection>('./data/quests/societies/*.json', { eager: true, import: 'default' }),
-  'side-stories': import.meta.glob<QuestCollection>('./data/quests/side-stories/*.json', { eager: true, import: 'default' }),
-};
-
-export default function StoryQuestCollections({ category }: { category: keyof typeof collections }) {
+export default function StoryQuestCollections({ category }: { category: 'relics' | 'societies' | 'side-stories' }) {
   const [collectionId, setCollectionId] = useState('');
-  const options = Object.values(collections[category]).sort((a, b) => a.title.localeCompare(b.title));
-  const collection = options.find(({ id }) => id === collectionId);
+  const { collectionsById } = use(loadQuestCategory(category));
+  const options = [...collectionsById.values()].sort((a, b) => a.title.localeCompare(b.title));
+  const collection = collectionsById.get(collectionId);
 
   return (
     <>
