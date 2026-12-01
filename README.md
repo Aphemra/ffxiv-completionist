@@ -74,3 +74,5 @@ The check compares named Quest rows at the target pins with the catalog at each 
 Catalog discoveries identify tracked collections or suggest possible placement based on direct prerequisite links to tracked quests. Additions with no such links are marked unassigned. ARR route links and collection membership come from reviewed local definitions. Edit those definitions to incorporate approved discoveries, then run check again to review the resulting rebuild.
 
 Apply writes only the rebuilt snapshots shown by the approved plan. A missing expected row blocks its collection. A failed API request stops the entire plan before any write.
+
+Run the offline regression checks with `npm run test:data`. They exercise ARR starting-city routes and the patch review, failure, and retry workflow with isolated snapshots.
