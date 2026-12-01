@@ -1,15 +1,16 @@
 import { isDeepStrictEqual } from 'node:util';
+import { arrQuestGraph } from './arrQuestGraph.js';
 import { buildArrCollection } from './fetchArrCollection.js';
-import { buildBardCollection } from './fetchBardCollection.js';
-import { readQuestData, writeQuestData, type QuestPins } from './xivapiQuest.js';
+import { bardQuestRowIds, buildBardCollection } from './fetchBardCollection.js';
+import { readQuestData, type QuestPins } from './xivapiQuest.js';
 import { diffQuestCatalog, fetchQuestCatalog } from './questCatalogDiff.js';
 
 const collections = [
-  { filename: 'bard-job-quests.json', build: buildBardCollection },
-  { filename: 'arr-2.0-msq.json', build: buildArrCollection },
+  { filename: 'bard-job-quests.json', build: buildBardCollection, rowIds: bardQuestRowIds },
+  { filename: 'arr-2.0-msq.json', build: buildArrCollection, rowIds: arrQuestGraph.map(([rowId]) => rowId) },
 ];
 
-export async function checkQuestPatch(pins: QuestPins, apply: boolean) {
+export async function planQuestPatch(pins: QuestPins) {
   const updates = [];
   const report = [];
   const catalogRequests = new Map<string, ReturnType<typeof fetchQuestCatalog>>();
@@ -22,24 +23,48 @@ export async function checkQuestPatch(pins: QuestPins, apply: boolean) {
     catalogRequests.set(key, pending);
     return pending;
   };
-  const targetCatalog = apply ? undefined : await loadCatalog(pins);
+  const snapshots = await Promise.all(collections.map(async ({ filename, build, rowIds }) => ({
+    filename, build, rowIds, before: await readQuestData<Awaited<ReturnType<typeof build>>>(filename),
+  })));
+  const targetCatalog = await loadCatalog(pins);
+  const owners = new Map<number, Set<string>>();
+  const dependentOwners = new Map<number, Set<string>>();
+  for (const { before } of snapshots) {
+    for (const { rowId } of before.quests) {
+      if (!owners.has(rowId)) owners.set(rowId, new Set());
+      owners.get(rowId)!.add(before.title);
+      for (const prerequisite of targetCatalog.get(rowId)?.prerequisites ?? []) {
+        if (!dependentOwners.has(prerequisite)) dependentOwners.set(prerequisite, new Set());
+        dependentOwners.get(prerequisite)!.add(before.title);
+      }
+    }
+  }
   const reportedBaselines = new Set<string>();
 
-  for (const { filename, build } of collections) {
-    const before = await readQuestData<Awaited<ReturnType<typeof build>>>(filename);
-    if (targetCatalog) {
-      const { version, schema, language } = before.source;
-      const baseline = JSON.stringify([version, schema, language]);
-      if (!reportedBaselines.has(baseline)) {
-        report.push(`Quest catalog (${version}, ${schema}):`);
-        report.push(diffQuestCatalog(await loadCatalog(before.source), targetCatalog));
-        reportedBaselines.add(baseline);
-      }
-      const missing = before.quests.filter(({ rowId }) => !targetCatalog.has(rowId));
-      if (missing.length) {
-        report.push(`${before.title}: review required for missing rows ${missing.map(({ rowId }) => rowId).join(', ')}.`);
-        continue;
-      }
+  for (const { filename, build, rowIds, before } of snapshots) {
+    const { version, schema, language } = before.source;
+    const baseline = JSON.stringify([version, schema, language]);
+    if (!reportedBaselines.has(baseline)) {
+      report.push(`Quest catalog (${version}, ${schema}):`);
+      const baselineCatalog = await loadCatalog(before.source);
+      report.push(diffQuestCatalog(baselineCatalog, targetCatalog, (rowId, kind) => {
+        const tracked = owners.get(rowId);
+        if (tracked?.size) return ` — review: ${[...tracked].join(', ')}`;
+        if (kind !== 'added') return '';
+        const candidates = new Set(dependentOwners.get(rowId));
+        for (const prerequisite of targetCatalog.get(rowId)?.prerequisites ?? []) {
+          for (const title of owners.get(prerequisite) ?? []) candidates.add(title);
+        }
+        return candidates.size
+          ? ` — possible placement: ${[...candidates].join(', ')} (review required)`
+          : ' — unassigned (review required)';
+      }));
+      reportedBaselines.add(baseline);
+    }
+    const missing = rowIds.filter((rowId) => !targetCatalog.has(rowId));
+    if (missing.length) {
+      report.push(`${before.title}: rebuild blocked by missing rows ${missing.join(', ')}. Review the collection definition.`);
+      continue;
     }
     const after = await build(pins);
     const { source: previousSource, quests: previousQuests, ...previousMetadata } = before;
@@ -64,8 +89,11 @@ export async function checkQuestPatch(pins: QuestPins, apply: boolean) {
         report.push(`  Added row ${quest.rowId}: ${quest.name} (level ${quest.level})`);
       } else {
         const fields = Object.entries(quest)
-          .filter(([key, value]) => !isDeepStrictEqual(value, previous[key as keyof typeof previous]))
-          .map(([key]) => key);
+          .map(([key, value]) => ({ key, value, previousValue: previous[key as keyof typeof previous] }))
+          .filter(({ value, previousValue }) => !isDeepStrictEqual(value, previousValue))
+          .map(({ key, value, previousValue }) =>
+            `${key}: ${JSON.stringify(previousValue) ?? 'missing'} -> ${JSON.stringify(value)}`,
+          );
         report.push(`  Changed row ${quest.rowId}: ${fields.join(', ')}`);
       }
     }
@@ -75,9 +103,5 @@ export async function checkQuestPatch(pins: QuestPins, apply: boolean) {
     updates.push({ filename, data: after });
   }
 
-  if (apply) {
-    for (const { filename, data } of updates) await writeQuestData(filename, data);
-  }
-  report.push(`${updates.length} collection(s) ${apply ? 'rebuilt' : 'would be rebuilt'}.`);
-  return report.join('\n');
+  return { updates, report, baselines: snapshots.map(({ before }) => before) };
 }

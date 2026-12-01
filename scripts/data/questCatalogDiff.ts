@@ -47,6 +47,7 @@ export async function fetchQuestCatalog(pins: QuestPins) {
 export function diffQuestCatalog(
   before: ReadonlyMap<number, QuestCatalogRow>,
   after: ReadonlyMap<number, QuestCatalogRow>,
+  describeImpact: (rowId: number, kind: 'added' | 'removed' | 'relinked') => string,
 ) {
   const added: string[] = [];
   const removed: string[] = [];
@@ -54,15 +55,15 @@ export function diffQuestCatalog(
   for (const [id, row] of after) {
     const previous = before.get(id);
     if (!previous) {
-      added.push(`  Added row ${id}`);
+      added.push(`  Added row ${id}${describeImpact(id, 'added')}`);
     } else if (!isDeepStrictEqual(previous, row)) {
       const describe = ({ prerequisites, prerequisiteJoin }: QuestCatalogRow) =>
         `[${prerequisites.join(', ')}] (join ${prerequisiteJoin})`;
-      relinked.push(`  Relinked row ${id}: ${describe(previous)} -> ${describe(row)}`);
+      relinked.push(`  Relinked row ${id}: ${describe(previous)} -> ${describe(row)}${describeImpact(id, 'relinked')}`);
     }
   }
   for (const id of before.keys()) {
-    if (!after.has(id)) removed.push(`  Removed row ${id}`);
+    if (!after.has(id)) removed.push(`  Removed row ${id}${describeImpact(id, 'removed')}`);
   }
   return [
     `  ${added.length} added, ${removed.length} removed, ${relinked.length} relinked.`,

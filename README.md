@@ -62,7 +62,7 @@ npm run data -- patch:check
 npm run data -- patch:apply
 ```
 
-The last successful check saves its exact version and schema in a local, Git-ignored file. Apply rechecks the collections at those pins. For a specific snapshot, pass both canonical pins explicitly:
+The last successful check saves the exact pins and a fingerprint of the proposed rebuild in a local, Git-ignored file. Apply rechecks at those pins and requires the same plan. If the plan changes, run check again. For a specific snapshot, pass both canonical pins to check and apply:
 
 ```bash
 npm run data -- patch:check "$patch_version" "$patch_schema"
@@ -71,4 +71,6 @@ npm run data -- patch:apply "$patch_version" "$patch_schema"
 
 The check compares named Quest rows at the target pins with the catalog at each distinct bundled baseline. It reports added and removed row IDs, changes to prerequisite row IDs, and changes to how those prerequisites are combined. It also compares the currently tracked Bard and ARR quest names and levels, local collection order, and metadata.
 
-ARR route links and collection membership come from reviewed local definitions. Treat catalog discoveries as review items before editing those definitions. Apply rebuilds collections with content changes and records their source pins. A missing expected row blocks apply before any snapshots are written.
+Catalog discoveries identify tracked collections or suggest possible placement based on direct prerequisite links to tracked quests. Additions with no such links are marked unassigned. ARR route links and collection membership come from reviewed local definitions. Edit those definitions to incorporate approved discoveries, then run check again to review the resulting rebuild.
+
+Apply writes only the rebuilt snapshots shown by the approved plan. A missing expected row blocks its collection. A failed API request stops the entire plan before any write.

@@ -7,14 +7,14 @@ const initialPins = {
 };
 
 // The reviewed Bard quest order, including quests that share a level.
-const rowIds = [
+export const bardQuestRowIds = [
   66621, 66622, 66623, 66624, 66625, 66626,
   67249, 67250, 67251, 67252, 67253, 67254,
   68426, 68427, 68428, 68429, 68430, 68750,
 ];
 
 export async function buildBardCollection(pins: QuestPins) {
-  const quests = await fetchQuestRows(rowIds, pins);
+  const quests = await fetchQuestRows(bardQuestRowIds, pins);
 
   const collection = {
     id: 'bard-job-quests',
