@@ -81,7 +81,7 @@ export function normalizeQuest(row: unknown, rowId: number) {
 }
 
 
-const outputDirectory = new URL('../../src/data/', import.meta.url);
+const outputDirectory = new URL('../../src/data/quests/', import.meta.url);
 
 export async function fetchQuestRows(rowIds: readonly number[], pins: QuestPins) {
   const data = await requestQuestData('', pins, { rows: rowIds.join(',') });

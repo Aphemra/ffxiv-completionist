@@ -1,3 +1,5 @@
+import { QuestList } from './QuestList';
+
 interface MsqCollection {
   id: string;
   expansion: string;
@@ -5,7 +7,7 @@ interface MsqCollection {
   quests: { rowId: number; name: string; level: number }[];
 }
 
-const snapshots = Object.values(import.meta.glob<MsqCollection>(['./data/msq/*.json', '!./data/msq/2.0.json'], {
+const snapshots = Object.values(import.meta.glob<MsqCollection>(['./data/quests/msq/*.json', '!./data/quests/msq/2.0.json'], {
   eager: true,
   import: 'default',
 })).sort((a, b) => a.patch.localeCompare(b.patch, 'en', { numeric: true }));
@@ -24,11 +26,7 @@ export function MsqCollections() {
           {patches.map(({ id, patch, quests }) => (
             <details className="quest-collection" key={id}>
               <summary>Patch {patch} ({quests.length})</summary>
-              <ol>
-                {quests.map(({ rowId, name, level }) => (
-                  <li key={rowId}>{name} · Level {level}</li>
-                ))}
-              </ol>
+              <QuestList quests={quests} />
             </details>
           ))}
         </details>

@@ -18,9 +18,15 @@ npm run build
 npm run data -- --help
 ```
 
+## Quest completion
+
+Check off quests in any collection. Progress is saved in the current browser by XIVAPI quest row ID, so the same quest stays checked across views and after a reload. The 2.0 app starts with fresh progress.
+
+Quest snapshots live under `src/data/quests/`. Progress is stored separately from the bundled catalog.
+
 ## Job and role quests
 
-Job collections use job names as filenames, such as `src/data/jobs/bard.json`. Role collections use expansion and role slugs, such as `src/data/roles/dawntrail-tank.json`. To refresh a collection at its bundled XIVAPI pins, run:
+Job collections use job names as filenames, such as `src/data/quests/jobs/bard.json`. Role collections use expansion and role slugs, such as `src/data/quests/roles/dawntrail-tank.json`. To refresh a collection at its bundled XIVAPI pins, run:
 
 ```bash
 npm run data -- fetch:job bard
@@ -31,7 +37,7 @@ npm run data -- fetch:role dawntrail-tank
 
 ## Class and side quests
 
-Class snapshots use class names under `src/data/classes/`. Side-quest snapshots use region names under `src/data/side/`. Browse class quests by class and side quests by region.
+Class snapshots use class names under `src/data/quests/classes/`. Side-quest snapshots use region names under `src/data/quests/side/`. Browse class quests by class and side quests by region.
 
 ```bash
 npm run data -- fetch:class archer
@@ -42,7 +48,7 @@ Snapshots keep XIVAPI quest row IDs, ordered collection membership, and prerequi
 
 ## Crafting, gathering, and delivery questlines
 
-Class questlines live under `src/data/crafting/` and `src/data/gathering/`. Crystalline Mean, Studium, and Wachumeqimeqi questlines live under `src/data/deliveries/`. Delivery branches retain their discipline where applicable, and each series stores its shared quests in one collection.
+Class questlines live under `src/data/quests/crafting/` and `src/data/quests/gathering/`. Crystalline Mean, Studium, and Wachumeqimeqi questlines live under `src/data/quests/deliveries/`. Delivery branches retain their discipline where applicable, and each series stores its shared quests in one collection.
 
 ```bash
 npm run data -- fetch:crafting carpenter
@@ -52,7 +58,7 @@ npm run data -- fetch:delivery studium-shared
 
 ## Relics, allied societies, and side stories
 
-Snapshots live under `src/data/relics/`, `src/data/societies/`, and `src/data/side-stories/`. These collections retain reviewed links, plus seasonal and repeatable quest flags where applicable.
+Snapshots live under `src/data/quests/relics/`, `src/data/quests/societies/`, and `src/data/quests/side-stories/`. These collections retain reviewed links, plus seasonal and repeatable quest flags where applicable.
 
 ```bash
 npm run data -- fetch:relic zodiac-weapons
@@ -73,7 +79,7 @@ To refresh the quest names and levels from the pinned XIVAPI version, run:
 npm run data -- fetch:msq 2.0
 ```
 
-The importer uses the reviewed patch 2.0 quest links and replaces `src/data/msq/2.0.json` after every batch passes validation. `fetch:arr` is also available as an alias.
+The importer uses the reviewed patch 2.0 quest links and replaces `src/data/quests/msq/2.0.json` after every batch passes validation. `fetch:arr` is also available as an alias.
 
 ## Remaining main scenario
 

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { QuestList } from './QuestList';
 
 interface SideCollection {
   id: string;
@@ -6,7 +7,7 @@ interface SideCollection {
   quests: { rowId: number; name: string; level: number; facets?: { startingZone?: string } }[];
 }
 
-const regions = Object.values(import.meta.glob<SideCollection>('./data/side/*.json', {
+const regions = Object.values(import.meta.glob<SideCollection>('./data/quests/side/*.json', {
   eager: true,
   import: 'default',
 })).sort((a, b) => a.title.localeCompare(b.title));
@@ -27,15 +28,7 @@ export default function SideQuestCollections() {
           </select>
         </label>
       </p>
-      {region && (
-        <ol>
-          {region.quests.map(({ rowId, name, level, facets }) => (
-            <li key={rowId}>
-              {name} · Level {level}{facets?.startingZone && ` · ${facets.startingZone}`}
-            </li>
-          ))}
-        </ol>
-      )}
+      {region && <QuestList quests={region.quests} showStartingZone />}
     </>
   );
 }

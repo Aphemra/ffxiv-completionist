@@ -62,16 +62,16 @@ if (args.length === 0 || (args.length === 1 && ['-h', '--help'].includes(command
   try {
     if (command === 'fetch:arr' || (command === 'fetch:msq' && version === '2.0')) {
       const collection = await fetchArrCollection();
-      stdout.write(`Saved ${collection.quests.length} quests to src/data/${arrCollectionFile}.\n`);
+      stdout.write(`Saved ${collection.quests.length} quests to src/data/quests/${arrCollectionFile}.\n`);
     } else if (command === 'fetch:msq') {
       const collection = await fetchMsqCollection(version);
-      stdout.write(`Saved ${collection.quests.length} quests to src/data/msq/${collection.patch}.json.\n`);
+      stdout.write(`Saved ${collection.quests.length} quests to src/data/quests/msq/${collection.patch}.json.\n`);
     } else {
       const { filename, snapshot } = await fetchQuestCollection(
         collectionCategory ?? 'job',
         command === 'fetch:bard' ? 'bard' : version,
       );
-      stdout.write(`Saved ${snapshot.quests.length} quests to src/data/${filename}.\n`);
+      stdout.write(`Saved ${snapshot.quests.length} quests to src/data/quests/${filename}.\n`);
     }
   } catch (error) {
     stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { QuestList } from './QuestList';
 
 interface QuestCollection {
   id: string;
@@ -7,9 +8,9 @@ interface QuestCollection {
 }
 
 const collections = {
-  relics: import.meta.glob<QuestCollection>('./data/relics/*.json', { eager: true, import: 'default' }),
-  societies: import.meta.glob<QuestCollection>('./data/societies/*.json', { eager: true, import: 'default' }),
-  'side-stories': import.meta.glob<QuestCollection>('./data/side-stories/*.json', { eager: true, import: 'default' }),
+  relics: import.meta.glob<QuestCollection>('./data/quests/relics/*.json', { eager: true, import: 'default' }),
+  societies: import.meta.glob<QuestCollection>('./data/quests/societies/*.json', { eager: true, import: 'default' }),
+  'side-stories': import.meta.glob<QuestCollection>('./data/quests/side-stories/*.json', { eager: true, import: 'default' }),
 };
 
 export default function StoryQuestCollections({ category }: { category: keyof typeof collections }) {
@@ -30,13 +31,7 @@ export default function StoryQuestCollections({ category }: { category: keyof ty
           </select>
         </label>
       </p>
-      {collection && (
-        <ol>
-          {collection.quests.map(({ rowId, name, level }) => (
-            <li key={rowId}>{name} · Level {level}</li>
-          ))}
-        </ol>
-      )}
+      {collection && <QuestList quests={collection.quests} />}
     </>
   );
 }

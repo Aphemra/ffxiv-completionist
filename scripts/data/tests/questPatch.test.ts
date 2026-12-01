@@ -8,6 +8,9 @@ import { msqCollections } from '../fetchMsqCollection.js';
 import { classSideCollections, jobRoleCollections, questCollections, storyQuestCollections, tradeQuestCollections } from '../fetchQuestCollection.js';
 import { arrCollectionFile } from '../fetchArrCollection.js';
 import { normalizeQuest } from '../xivapiQuest.js';
+import {
+  questCompletionPrefix, readQuestProgress, writeQuestCompletion,
+} from '../../../src/questProgressStorage.js';
 
 interface QuestRow {
   rowId: number;
@@ -24,8 +27,32 @@ const arrFile = arrCollectionFile;
 const target = { version: 'test-patch', schema: 'test-schema', language: 'en' };
 
 async function readBundledCollection(filename: string) {
-  return readFile(new URL(`src/data/${filename}`, root), 'utf8');
+  return readFile(new URL(`src/data/quests/${filename}`, root), 'utf8');
 }
+
+test('quest progress persists by row ID and stays separate from legacy or invalid keys', () => {
+  const values = new Map([
+    ['ffxiv-completionist:quest:65564', '1'],
+    [`${questCompletionPrefix}invalid`, '1'],
+    [`${questCompletionPrefix}065564`, '1'],
+    [`${questCompletionPrefix}65564`, 'invalid'],
+  ]);
+  const storage = {
+    get length() { return values.size; },
+    key: (index: number) => [...values.keys()][index] ?? null,
+    getItem: (key: string) => values.get(key) ?? null,
+    setItem: (key: string, value: string) => { values.set(key, value); },
+    removeItem: (key: string) => { values.delete(key); },
+  };
+
+  assert.equal(readQuestProgress(storage).size, 0);
+  writeQuestCompletion(storage, 65564, true);
+  writeQuestCompletion(storage, 66210, true);
+  assert.deepEqual(readQuestProgress(storage), new Set([65564, 66210]));
+  writeQuestCompletion(storage, 65564, false);
+  assert.deepEqual(readQuestProgress(storage), new Set([66210]));
+  assert.equal(values.get('ffxiv-completionist:quest:65564'), '1');
+});
 
 test('the XIVAPI quest-name icon is removed from the display name', () => {
   for (const icon of ['\uE0BE', '\uE0BF']) {
@@ -35,7 +62,7 @@ test('the XIVAPI quest-name icon is removed from the display name', () => {
 });
 
 test('all reviewed MSQ patches have unique quest coverage and valid links', async () => {
-  const fileNames = await readdir(new URL('src/data/msq/', root));
+  const fileNames = await readdir(new URL('src/data/quests/msq/', root));
   assert.deepEqual(
     fileNames.sort().map((name) => `msq/${name}`),
     [arrFile, ...msqCollections.map(({ filename }) => filename)].sort(),
@@ -89,7 +116,7 @@ test('ARR starting cities converge on a shared quest stored once', async () => {
 
 test('job and role snapshots match their definitions and contain unique quest rows', async () => {
   const files = await Promise.all(['jobs', 'roles'].map(async (category) =>
-    (await readdir(new URL(`src/data/${category}/`, root))).map((name) => `${category}/${name}`),
+    (await readdir(new URL(`src/data/quests/${category}/`, root))).map((name) => `${category}/${name}`),
   ));
   assert.deepEqual(files.flat().sort(), jobRoleCollections.map(({ filename }) => filename).sort());
   assert.deepEqual(files.map((category) => category.length), [23, 17]);
@@ -111,7 +138,7 @@ test('class and side quests preserve membership, independent facets, and named q
   )), ...[...msqCollections, ...jobRoleCollections].flatMap(({ rowIds }) => rowIds)]);
   const expectedFiles = classSideCollections.map(({ filename }) => filename).sort();
   const actualFiles = (await Promise.all(['classes', 'side'].map(async (folder) =>
-    (await readdir(new URL(`src/data/${folder}/`, root))).map((filename) => `${folder}/${filename}`),
+    (await readdir(new URL(`src/data/quests/${folder}/`, root))).map((filename) => `${folder}/${filename}`),
   ))).flat();
   assert.deepEqual(actualFiles.sort(), expectedFiles);
   assert.equal(expectedFiles.length, 53);
@@ -145,7 +172,7 @@ test('crafting, gathering, and deliveries keep distinct rows and shared questlin
   const series = new Set<string>();
   let shared = 0;
   const files = await Promise.all(['crafting', 'gathering', 'deliveries'].map(async (folder) =>
-    (await readdir(new URL(`src/data/${folder}/`, root))).map((name) => `${folder}/${name}`),
+    (await readdir(new URL(`src/data/quests/${folder}/`, root))).map((name) => `${folder}/${name}`),
   ));
   assert.deepEqual(files.map((category) => category.length), [8, 3, 18]);
   assert.deepEqual(files.flat().sort(), tradeQuestCollections.map(({ filename }) => filename).sort());
@@ -179,9 +206,9 @@ test('crafting, gathering, and deliveries keep distinct rows and shared questlin
 test('the bundled catalog covers every reviewed collection with unique quest row IDs', async () => {
   const expected = [arrFile, ...msqCollections.map(({ filename }) => filename),
     ...questCollections.map(({ filename }) => filename)];
-  const folders = await readdir(new URL('src/data/', root));
+  const folders = await readdir(new URL('src/data/quests/', root));
   const actual = (await Promise.all(folders.map(async (folder) =>
-    (await readdir(new URL(`src/data/${folder}/`, root))).map((file) => `${folder}/${file}`),
+    (await readdir(new URL(`src/data/quests/${folder}/`, root))).map((file) => `${folder}/${file}`),
   ))).flat();
   assert.deepEqual(actual.sort(), expected.sort());
   assert.equal(new Set(expected).size, 255);
@@ -229,13 +256,13 @@ test('a reviewed Bard rebuild survives an incomplete ARR batch and retries safel
     await cp(new URL(`scripts/data/${filename}.ts`, root), new URL(`scripts/data/${filename}.ts`, sandbox));
   }
   await writeFile(new URL('package.json', sandbox), '{"type":"module"}');
-  for (const folder of await readdir(new URL('src/data/', root))) {
-    await mkdir(new URL(`src/data/${folder}/`, sandbox), { recursive: true });
+  for (const folder of await readdir(new URL('src/data/quests/', root))) {
+    await mkdir(new URL(`src/data/quests/${folder}/`, sandbox), { recursive: true });
   }
 
   const bard = await readBundledCollection(bardFile);
   const arr = await readBundledCollection(arrFile);
-  const snapshot = (file: string) => new URL(`src/data/${file}`, sandbox);
+  const snapshot = (file: string) => new URL(`src/data/quests/${file}`, sandbox);
   await writeFile(snapshot(bardFile), bard);
   await writeFile(snapshot(arrFile), arr);
   const collections = [

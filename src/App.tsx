@@ -1,13 +1,19 @@
 import { lazy, useState } from 'react';
-import arr from './data/msq/2.0.json';
+import arr from './data/quests/msq/2.0.json';
 import { DeferredQuestPanel } from './DeferredQuestPanel';
 import { DisciplineQuestCollections } from './DisciplineQuestCollections';
 import { MsqCollections } from './MsqCollections';
+import { QuestList } from './QuestList';
+import { QuestProgressProvider } from './QuestProgress';
 
 const SideQuestCollections = lazy(() => import('./SideQuestCollections'));
 const StoryQuestCollections = lazy(() => import('./StoryQuestCollections'));
 
 export function App() {
+  return <QuestProgressProvider><QuestBrowser /></QuestProgressProvider>;
+}
+
+function QuestBrowser() {
   const [startingCity, setStartingCity] = useState('');
   const arrQuests = arr.quests.filter((quest) => quest.startingCities.includes(startingCity));
 
@@ -25,13 +31,7 @@ export function App() {
             </select>
           </label>
         </p>
-        {startingCity && (
-          <ol>
-            {arrQuests.map(({ rowId, name, level }) => (
-              <li key={rowId}>{name} · Level {level}</li>
-            ))}
-          </ol>
-        )}
+        {startingCity && <QuestList quests={arrQuests} />}
       </details>
       <MsqCollections />
       <DisciplineQuestCollections />
