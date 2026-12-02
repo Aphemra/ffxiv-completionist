@@ -1,4 +1,8 @@
 import { buildQuestIndex, type CollectionSnapshot } from './questIndex';
+import { patchTitle } from './patchTitles';
+import msqLevelBands from './data/quests/msq-level-bands.json';
+
+const levelBandsByPatch: Partial<Record<string, CollectionSnapshot['questlines']>> = msqLevelBands;
 
 const msqSnapshots = import.meta.glob<CollectionSnapshot>('./data/quests/msq/*.json', {
   eager: true,
@@ -8,9 +12,15 @@ const otherSnapshots = import.meta.glob<CollectionSnapshot>([
   './data/quests/*/*.json', '!./data/quests/msq/*.json',
 ], { import: 'default' });
 
-export const msqIndex = buildQuestIndex(Object.values(msqSnapshots).map((snapshot) => ({
-  ...snapshot, category: 'msq',
-})));
+export const msqIndex = buildQuestIndex(Object.values(msqSnapshots).map((snapshot) => {
+  const patch = snapshot.patch ?? '2.0';
+  return {
+    ...snapshot,
+    category: 'msq',
+    title: patchTitle(patch),
+    questlines: snapshot.questlines ?? levelBandsByPatch[patch],
+  };
+}));
 
 const categoryIndexes = new Map<string, Promise<ReturnType<typeof buildQuestIndex>>>();
 

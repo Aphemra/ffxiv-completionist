@@ -1,12 +1,17 @@
 import type { buildQuestIndex } from './questIndex.js';
 import { questStartingRegion } from './questRegions.js';
 
-const expansionOrder = [
+export const expansionOrder = [
   'A Realm Reborn', 'Heavensward', 'Stormblood', 'Shadowbringers', 'Endwalker', 'Dawntrail',
 ];
 
+export const journalCategories = [
+  ['msq', 'Main Scenario'], ['classes', 'Classes'], ['jobs', 'Jobs'], ['roles', 'Roles'],
+  ['crafting', 'Crafting'], ['gathering', 'Gathering'], ['deliveries', 'Delivery questlines'],
+  ['side', 'Side quests'], ['side-stories', 'Side stories'], ['relics', 'Relics'], ['societies', 'Allied societies'],
+] as const;
+
 export const questFilterFields = {
-  completion: 'Completion',
   category: 'Quest type',
   expansion: 'Expansion',
   patch: 'Patch',
@@ -16,6 +21,18 @@ export const questFilterFields = {
 } as const;
 
 export type QuestFilters = Partial<Record<keyof typeof questFilterFields, string>>;
+
+export interface QuestBrowseTarget {
+  category: string;
+  collectionId: string;
+  questlineId?: string;
+  startingCity?: string;
+}
+
+export interface QuestBrowseLink {
+  label: string;
+  target: QuestBrowseTarget;
+}
 
 export type QuestFilterDetails = Readonly<Record<string, {
   expansion?: string;
@@ -53,6 +70,28 @@ export function buildQuestSearch(index: ReturnType<typeof buildQuestIndex>) {
     (counts.get(contextKey(entry)) ?? 0) > 1
       ? `${entry.context} · Quest #${entry.quest.rowId}` : entry.context,
   ]));
+  const browseLinks = new Map(entries.map(({ quest }) => [
+    quest.rowId,
+    (index.membershipsByRowId.get(quest.rowId) ?? []).flatMap(({ collectionId, questlineIds }) => {
+      const collection = index.collectionsById.get(collectionId)!;
+      const target = {
+        category: collection.category,
+        collectionId,
+        ...(quest.startingCities?.length === 1 ? { startingCity: quest.startingCities[0] } : {}),
+      };
+      return [
+        {
+          label: collection.title,
+          target: collection.category === 'msq' && questlineIds.length
+            ? { ...target, questlineId: questlineIds[0] } : target,
+        },
+        ...questlineIds.map((questlineId) => ({
+          label: index.questlinesById.get(questlineId)!.title,
+          target: { ...target, questlineId },
+        })),
+      ];
+    }),
+  ]));
 
   function filterValues(entry: typeof entries[number], details?: QuestFilterDetails | null) {
     const { quest, collections } = entry;
@@ -85,7 +124,6 @@ export function buildQuestSearch(index: ReturnType<typeof buildQuestIndex>) {
     }
     const sorted = (choices: Set<string>) => [...choices].sort((a, b) => a.localeCompare(b));
     return {
-      completion: ['complete', 'incomplete'],
       category: sorted(values.category),
       expansion: [...expansionOrder.filter((name) => values.expansion.has(name)),
         ...sorted(values.expansion).filter((name) => !expansionOrder.includes(name))],
@@ -95,14 +133,14 @@ export function buildQuestSearch(index: ReturnType<typeof buildQuestIndex>) {
     };
   }
 
-  function search(query: string, filters: QuestFilters = {}, completed?: ReadonlySet<number>, details?: QuestFilterDetails | null) {
+  function search(query: string, filters: QuestFilters = {}, completed?: ReadonlySet<number>, details?: QuestFilterDetails | null, hideCompleted = false) {
     const normalized = normalizeQuestSearch(query);
     if (!normalized && !Object.values(filters).some(Boolean)) return [];
     const terms = normalized ? normalized.split(' ') : [];
     return entries.flatMap((entry) => {
       const { quest, name } = entry;
       if (!terms.every((term) => name.includes(term))) return [];
-      if (filters.completion && Boolean(completed?.has(quest.rowId)) !== (filters.completion === 'complete')) return [];
+      if (hideCompleted && completed?.has(quest.rowId)) return [];
       const values = filterValues(entry, details);
       for (const field of ['category', 'expansion', 'patch', 'region', 'zone', 'unlock'] as const) {
         if (filters[field] && !values[field].includes(filters[field])) return [];
@@ -111,5 +149,5 @@ export function buildQuestSearch(index: ReturnType<typeof buildQuestIndex>) {
     }).sort((a, b) => a.level - b.level || a.name.localeCompare(b.name) || a.rowId - b.rowId);
   }
 
-  return { search, labels, options };
+  return { search, labels, options, browseLinks };
 }

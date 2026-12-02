@@ -140,18 +140,18 @@ function ItemRewards({ title, items, unlocks }: {
 export function QuestDetailsProvider({ children }: { children: ReactNode }) {
   const [index, setIndex] = useState<DetailsIndex | null>(null);
   const [failed, setFailed] = useState(false);
-  const [quest, setQuest] = useState<QuestListRow | null>(null);
+  const [selection, setSelection] = useState<{ quest: QuestListRow } | null>(null);
+  const quest = selection?.quest;
   const dialog = useRef<HTMLDialogElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
 
   function open(next: QuestListRow, button: HTMLButtonElement) {
     trigger.current = button;
-    setQuest(next);
+    setSelection({ quest: next });
   }
 
   function close() {
-    setQuest(null);
     trigger.current?.focus();
     trigger.current = null;
   }
@@ -172,12 +172,12 @@ export function QuestDetailsProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const panel = dialog.current;
-    if (quest && panel && !panel.open) {
+    if (selection && panel && !panel.open) {
       panel.showModal();
       panel.scrollTop = 0;
       closeButton.current?.focus();
     }
-  }, [quest]);
+  }, [selection]);
 
   const details = quest ? index?.[quest.rowId] : undefined;
   const items = details?.items ?? [];
@@ -190,13 +190,18 @@ export function QuestDetailsProvider({ children }: { children: ReactNode }) {
   return (
     <DetailsContext.Provider value={{ index, failed, open }}>
       {children}
-      <dialog className="quest-drawer" ref={dialog} aria-labelledby="quest-drawer-title" onClose={close}>
-        <form method="dialog" className="quest-drawer-close"><button ref={closeButton}>Close</button></form>
+      <dialog className="quest-drawer" ref={dialog} aria-labelledby="quest-drawer-title" closedby="any" onClose={close}>
         {quest && (
           <>
-            <h2 id="quest-drawer-title">{quest.name}</h2>
-            <p>Level {quest.level}{quest.facets?.startingZone && ` · ${quest.facets.startingZone}`}</p>
-            <p>{number.format(quest.rewards.gil)} gil · {number.format(quest.rewards.experience)} base EXP</p>
+            <header className="quest-drawer-header">
+              <h2 id="quest-drawer-title">{quest.name}</h2>
+              <form method="dialog" className="quest-drawer-close"><button ref={closeButton}>Close</button></form>
+              <div className="quest-drawer-meta">
+                <span>Level {quest.level}</span>
+                <span>{number.format(quest.rewards.gil)} gil</span>
+                <span>{number.format(quest.rewards.experience)} base EXP</span>
+              </div>
+            </header>
             {!index && <p role="status">{failed ? 'Quest details could not be loaded.' : 'Loading quest details…'}</p>}
             {index && !details && <p>No additional reviewed details.</p>}
             {details && <QuestRequirements details={details} />}
@@ -246,13 +251,28 @@ function RewardGroupBadge({ quest, items, label }: {
   const { open } = useQuestDetails();
   const previewId = useId();
   const [dismissed, setDismissed] = useState(false);
+  const group = useRef<HTMLSpanElement>(null);
+
+  function showPreview() {
+    const badge = group.current;
+    if (badge) {
+      const viewportWidth = document.documentElement.clientWidth;
+      const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
+      const width = Math.min(18 * rem, viewportWidth - 1.5 * rem);
+      const left = badge.getBoundingClientRect().left;
+      const offset = Math.min(0, viewportWidth - 0.75 * rem - left - width);
+      badge.style.setProperty('--reward-preview-inset', `${offset}px`);
+    }
+    setDismissed(false);
+  }
+
   return (
-    <span className="quest-reward-group" onMouseEnter={() => setDismissed(false)}>
+    <span ref={group} className="quest-reward-group" onMouseEnter={showPreview}>
       <button
         type="button"
         aria-haspopup="dialog"
         aria-describedby={previewId}
-        onFocus={() => setDismissed(false)}
+        onFocus={showPreview}
         onKeyDown={(event) => {
           if (event.key === 'Escape') setDismissed(true);
         }}
@@ -283,8 +303,8 @@ export function QuestRewardBadges({ quest }: { quest: QuestListRow }) {
 
   return (
     <span className="quest-reward-values">
-      <span>{number.format(quest.rewards.gil)} gil</span>
-      <span>{number.format(quest.rewards.experience)} EXP</span>
+      <span data-reward="experience">{number.format(quest.rewards.experience)} EXP</span>
+      <span data-reward="gil">{number.format(quest.rewards.gil)} gil</span>
       {unlocks.map((unlock) => (
         <button type="button" key={unlock.id} aria-haspopup="dialog" onClick={(event) => open(quest, event.currentTarget)}>
           <span aria-hidden="true">◇ </span>{unlock.name}
