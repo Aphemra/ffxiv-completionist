@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AppSidebar } from './AppSidebar';
-import { loadProfile, profileKey, type CharacterProfile, type StartingCity } from './characterProfile';
+import { loadProfile, profileKey, type CharacterProfile } from './characterProfile';
 import { ProfilePage } from './ProfilePage';
 import { JournalCollections } from './JournalCollections';
 import { QuestBrowseProgress } from './QuestBrowseProgress';
@@ -9,6 +9,7 @@ import { QuestProgressProvider } from './QuestProgress';
 import { QuestSearch } from './QuestSearch';
 import type { QuestBrowseTarget } from './questSearchIndex';
 import { msqIndex } from './questCatalog';
+import { questProfileKey, type QuestProfile } from './startingRoute';
 
 export function App() {
   const [profile, setProfile] = useState(loadProfile);
@@ -49,7 +50,7 @@ export function App() {
       <AppSidebar profile={profile} onProfile={onProfile} />
       <div className="app-content">
         {onProfile ? <ProfilePage profile={profile} onSave={saveProfile} />
-          : profile.startingCity ? <QuestJournal key={profile.startingCity} city={profile.startingCity} />
+          : profile.startingCity ? <QuestJournal key={questProfileKey(profile)} profile={profile} />
             : <main className="journal-shell">
               <header className="journal-heading">
                 <p className="journal-eyebrow">Progression</p>
@@ -66,7 +67,7 @@ export function App() {
   );
 }
 
-function QuestJournal({ city }: { city: StartingCity }) {
+function QuestJournal({ profile }: { profile: QuestProfile }) {
   const [searchActive, setSearchActive] = useState(false);
   const [category, setCategory] = useState('msq');
   const [expansion, setExpansion] = useState('A Realm Reborn');
@@ -100,11 +101,11 @@ function QuestJournal({ city }: { city: StartingCity }) {
     <QuestDetailsProvider>
         <main className="journal-shell" data-search-active={searchActive}>
           <QuestBrowseProgress>
-            <QuestSearch city={city} onActiveChange={updateSearch} onBrowse={browseFromSearch}
+            <QuestSearch profile={profile} onActiveChange={updateSearch} onBrowse={browseFromSearch}
               category={category} expansion={expansion} onCategory={setCategory} onExpansion={setExpansion} />
             <div hidden={searchActive}>
               <JournalCollections key={navigation?.revision ?? 0} initialSelection={navigation?.target}
-                category={category} expansion={expansion} city={city} />
+                category={category} expansion={expansion} profile={profile} />
             </div>
           </QuestBrowseProgress>
         </main>

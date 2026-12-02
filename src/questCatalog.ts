@@ -1,8 +1,7 @@
 import { buildQuestIndex, type CollectionSnapshot } from './questIndex';
 import { patchTitle } from './patchTitles';
 import msqLevelBands from './data/quests/msq-level-bands.json';
-import type { StartingCity } from './characterProfile';
-import { scopeStartingRoute } from './startingRoute';
+import { questProfileKey, scopeStartingRoute, type QuestProfile } from './startingRoute';
 
 const levelBandsByPatch: Partial<Record<string, CollectionSnapshot['questlines']>> = msqLevelBands;
 
@@ -26,17 +25,8 @@ export const msqIndex = buildQuestIndex(Object.values(msqSnapshots).map((snapsho
 
 const categoryIndexes = new Map<string, Promise<ReturnType<typeof buildQuestIndex>>>();
 
-export function loadQuestCategory(category: string, city?: StartingCity) {
-  if (category === 'msq') {
-    if (!city) return unscopedMsq;
-    let scoped = msqByCity.get(city);
-    if (!scoped) {
-      scoped = Promise.resolve(buildQuestIndex([...msqIndex.collectionsById.values()]
-        .map((collection) => scopeStartingRoute(collection, city))));
-      msqByCity.set(city, scoped);
-    }
-    return scoped;
-  }
+function loadUnscopedCategory(category: string) {
+  if (category === 'msq') return unscopedMsq;
   const existing = categoryIndexes.get(category);
   if (existing) return existing;
 
@@ -53,11 +43,28 @@ export function loadQuestCategory(category: string, city?: StartingCity) {
   return pending;
 }
 
-const msqByCity = new Map<StartingCity, Promise<typeof msqIndex>>();
 const unscopedMsq = Promise.resolve(msqIndex);
+const scopedCategories = new Map<string, Promise<typeof msqIndex>>();
 
-export async function loadQuestIndex(city?: StartingCity) {
+export function loadQuestCategory(category: string, profile?: QuestProfile) {
+  const base = loadUnscopedCategory(category);
+  if (!profile || (category !== 'msq' && category !== 'classes')) return base;
+  const key = category + questProfileKey(profile);
+  const existing = scopedCategories.get(key);
+  if (existing) return existing;
+
+  const scoped = base.then((index) => buildQuestIndex([...index.collectionsById.values()]
+    .map((collection) => scopeStartingRoute(collection, profile))
+    .filter((collection) => collection.quests.length > 0))).catch((error) => {
+    scopedCategories.delete(key);
+    throw error;
+  });
+  scopedCategories.set(key, scoped);
+  return scoped;
+}
+
+export async function loadQuestIndex(profile?: QuestProfile) {
   const categories = new Set(Object.keys(otherSnapshots).map((path) => path.split('/')[3]));
-  const indexes = await Promise.all(['msq', ...categories].map((category) => loadQuestCategory(category, city)));
+  const indexes = await Promise.all(['msq', ...categories].map((category) => loadQuestCategory(category, profile)));
   return buildQuestIndex(indexes.flatMap((index) => [...index.collectionsById.values()]));
 }

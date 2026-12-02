@@ -36,9 +36,23 @@ export interface QuestBrowseLink {
 
 export type QuestFilterDetails = Readonly<Record<string, {
   expansion?: string;
-  start?: { location?: { zone: string } };
-  unlocks?: { type: string }[];
+  start?: { npc?: { name: string }; location?: { zone: string } };
+  items?: { itemName: string }[];
+  choices?: { itemName: string }[];
+  unlocks?: { type: string; name?: string }[];
+  requiredDuties?: { name: string }[];
 }>>;
+
+const searchGroups = [
+  ['name', 'Quest names'],
+  ['npc', 'Starting NPCs'],
+  ['zone', 'Starting zones'],
+  ['reward', 'Reward items'],
+  ['unlock', 'Unlocks'],
+  ['duty', 'Duties'],
+] as const;
+
+export type QuestSearchGroupId = typeof searchGroups[number][0] | 'filtered';
 
 export function normalizeQuestSearch(value: string) {
   return value.normalize('NFKD').toLowerCase()
@@ -133,25 +147,68 @@ export function buildQuestSearch(index: ReturnType<typeof buildQuestIndex>) {
     };
   }
 
-  function search(query: string, filters: QuestFilters = {}, completed?: ReadonlySet<number>, details?: QuestFilterDetails | null, hideCompleted = false) {
+  function searchGrouped(query: string, filters: QuestFilters = {}, completed?: ReadonlySet<number>, details?: QuestFilterDetails | null, hideCompleted = false) {
     const normalized = normalizeQuestSearch(query);
     if (!normalized && !Object.values(filters).some(Boolean)) return [];
     const terms = normalized ? normalized.split(' ') : [];
-    return entries.flatMap((entry) => {
-      const { quest, name } = entry;
-      if (!terms.every((term) => name.includes(term))) return [];
-      if (hideCompleted && completed && isQuestCompleted(quest, completed)) return [];
+    const eligible = entries.filter((entry) => {
+      if (hideCompleted && completed && isQuestCompleted(entry.quest, completed)) return false;
       const values = filterValues(entry, details);
-      for (const field of ['category', 'expansion', 'patch', 'region', 'zone', 'unlock'] as const) {
-        if (filters[field] && !values[field].includes(filters[field])) return [];
+      return (Object.keys(values) as (keyof QuestFilters)[]).every((field) =>
+        !filters[field] || values[field].includes(filters[field]));
+    }).sort((a, b) => a.quest.level - b.quest.level || a.quest.name.localeCompare(b.quest.name) || a.quest.rowId - b.quest.rowId);
+    const groups = (normalized ? searchGroups : [['filtered', '']] as const).map(([id, title]) => ({
+      id, title, quests: [] as (typeof entries)[number]['quest'][], matches: new Map<number, string[]>(),
+    }));
+    const matchesQuery = (value: string) => {
+      const text = normalizeQuestSearch(value);
+      return terms.every((term) => text.includes(term));
+    };
+    const dutyType = /dungeon|trial|raid|guildhest/;
+
+    for (const { quest, name } of eligible) {
+      const detail = details?.[quest.rowId];
+      const unlocks = detail?.unlocks ?? [];
+      const fields = {
+        npc: [{ value: detail?.start?.npc?.name, label: 'Starting NPC' }],
+        zone: [{ value: detail?.start?.location?.zone ?? quest.facets?.startingZone, label: 'Starting zone' }],
+        reward: [
+          ...(detail?.items ?? []).map(({ itemName }) => ({ value: itemName, label: 'Reward' })),
+          ...(detail?.choices ?? []).map(({ itemName }) => ({ value: itemName, label: 'Choice reward' })),
+        ],
+        unlock: unlocks.filter(({ type }) => !dutyType.test(type))
+          .map(({ name }) => ({ value: name, label: 'Unlock' })),
+        duty: [
+          ...unlocks.filter(({ type }) => dutyType.test(type)).map(({ name }) => ({ value: name, label: 'Unlocks duty' })),
+          ...(detail?.requiredDuties ?? []).map(({ name }) => ({ value: name, label: 'Required duty' })),
+        ],
+      };
+      for (const group of groups) {
+        if (group.id === 'name' || group.id === 'filtered') {
+          if (terms.every((term) => name.includes(term))) group.quests.push(quest);
+          continue;
+        }
+        const matches = fields[group.id].flatMap(({ value, label }) =>
+          value && matchesQuery(value) ? [`${label} · ${value}`] : []);
+        if (!matches.length) continue;
+        group.quests.push(quest);
+        group.matches.set(quest.rowId, [...new Set(matches)]);
       }
-      return [quest];
-    }).sort((a, b) => a.level - b.level || a.name.localeCompare(b.name) || a.rowId - b.rowId);
+    }
+    if (normalized) {
+      groups[0].quests.sort((a, b) =>
+        Number(normalizeQuestSearch(b.name) === normalized) - Number(normalizeQuestSearch(a.name) === normalized));
+    }
+    return groups.filter(({ quests }) => quests.length);
+  }
+
+  function search(...args: Parameters<typeof searchGrouped>) {
+    return [...new Map(searchGrouped(...args).flatMap(({ quests }) => quests.map((quest) => [quest.rowId, quest]))).values()];
   }
 
   function completionCounts(completed: ReadonlySet<number>) {
     return questCompletionCounts(index.questsById.values(), completed);
   }
 
-  return { search, labels, options, browseLinks, completionCounts };
+  return { search, searchGrouped, labels, options, browseLinks, completionCounts };
 }

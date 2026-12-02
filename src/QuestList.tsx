@@ -8,13 +8,14 @@ import type { QuestBrowseLink, QuestBrowseTarget } from './questSearchIndex';
 export type { QuestListRow } from './questIndex';
 
 export function QuestList({
-  quests, showStartingZone = false, contextByRowId, categoryLabel, browseLinksByRowId, onBrowse,
+  quests, showStartingZone = false, contextByRowId, categoryLabel, browseLinksByRowId, matchesByRowId, onBrowse,
 }: {
   quests: readonly QuestListRow[];
   showStartingZone?: boolean;
   contextByRowId?: ReadonlyMap<number, string>;
   categoryLabel?: string;
   browseLinksByRowId?: ReadonlyMap<number, QuestBrowseLink[]>;
+  matchesByRowId?: ReadonlyMap<number, string[]>;
   onBrowse?: (target: QuestBrowseTarget) => void;
 }) {
   const { completed, setComplete } = useQuestProgress();
@@ -53,6 +54,9 @@ export function QuestList({
                 <p className="quest-search-context">{[
                   `Level ${level}`, categoryLabel, context, showStartingZone && zone,
                 ].filter(Boolean).join(' · ')}</p>
+                {matchesByRowId?.get(rowId)?.map((match) => (
+                  <p className="quest-search-match" key={match}>{match}</p>
+                ))}
                 <QuestRewardBadges quest={quest} />
               </div>
               {checked && <span className="journal-complete-badge">Completed</span>}

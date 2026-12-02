@@ -4,7 +4,7 @@ import { loadQuestCategory } from './questCatalog';
 import { questCompletionCounts, type IndexedCollection, type QuestListRow } from './questIndex';
 import { journalCategories, type QuestBrowseTarget } from './questSearchIndex';
 import { useQuestProgress } from './QuestProgress';
-import type { StartingCity } from './characterProfile';
+import type { QuestProfile } from './startingRoute';
 
 interface QuestGroup {
   id: string;
@@ -114,13 +114,13 @@ function CollectionQuests({ collection, selection }: {
   );
 }
 
-function CategoryCollections({ category, expansion, initialSelection, city }: {
-  city: StartingCity;
+function CategoryCollections({ category, expansion, initialSelection, profile }: {
+  profile: QuestProfile;
   category: string;
   expansion: string;
   initialSelection?: QuestBrowseTarget;
 }) {
-  const { collectionsById } = use(loadQuestCategory(category, city));
+  const { collectionsById } = use(loadQuestCategory(category, profile));
   const collections = [...collectionsById.values()]
     .filter((entry) => category !== 'msq' || !expansion || (entry.expansion ?? 'A Realm Reborn') === expansion)
     .sort((a, b) => category === 'msq'
@@ -133,8 +133,8 @@ function CategoryCollections({ category, expansion, initialSelection, city }: {
   )) : <p>No collections are available for this selection.</p>;
 }
 
-export function JournalCollections({ category, expansion, initialSelection, city }: {
-  city: StartingCity;
+export function JournalCollections({ category, expansion, initialSelection, profile }: {
+  profile: QuestProfile;
   category: string;
   expansion: string;
   initialSelection?: QuestBrowseTarget;
@@ -142,7 +142,7 @@ export function JournalCollections({ category, expansion, initialSelection, city
   return (
     <section className="journal-browser" aria-label="Quest collections">
       <Suspense fallback={<p role="status">Loading collections.</p>}>
-        <CategoryCollections key={category} category={category} expansion={expansion} city={city}
+        <CategoryCollections key={category} category={category} expansion={expansion} profile={profile}
           initialSelection={initialSelection?.category === category ? initialSelection : undefined} />
       </Suspense>
     </section>

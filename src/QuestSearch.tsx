@@ -6,8 +6,8 @@ import { useQuestProgress } from './QuestProgress';
 import { ShowCompletedToggle, useIncompleteOnly } from './QuestBrowseProgress';
 import { patchTitle } from './patchTitles';
 import { buildQuestSearch, expansionOrder, journalCategories, normalizeQuestSearch, questFilterFields, type QuestFilters } from './questSearchIndex';
-import type { QuestBrowseTarget } from './questSearchIndex';
-import type { StartingCity } from './characterProfile';
+import type { QuestBrowseTarget, QuestSearchGroupId } from './questSearchIndex';
+import { questProfileKey, type QuestProfile } from './startingRoute';
 
 const specialLabels: Record<string, string> = {
   msq: 'Main scenario', side: 'Side quests', 'side-stories': 'Side stories',
@@ -19,21 +19,22 @@ function optionLabel(value: string) {
 }
 
 const pageSize = 25;
-const searchesByCity = new Map<StartingCity, Promise<ReturnType<typeof buildQuestSearch>>>();
+const searchesByProfile = new Map<string, Promise<ReturnType<typeof buildQuestSearch>>>();
 
-function loadSearch(city: StartingCity) {
-  const existing = searchesByCity.get(city);
+function loadSearch(profile: QuestProfile) {
+  const key = questProfileKey(profile);
+  const existing = searchesByProfile.get(key);
   if (existing) return existing;
-  const pending = loadQuestIndex(city).then(buildQuestSearch).catch((error) => {
-    searchesByCity.delete(city);
+  const pending = loadQuestIndex(profile).then(buildQuestSearch).catch((error) => {
+    searchesByProfile.delete(key);
     throw error;
   });
-  searchesByCity.set(city, pending);
+  searchesByProfile.set(key, pending);
   return pending;
 }
 
-export function QuestSearch({ onActiveChange, onBrowse, category, expansion, onCategory, onExpansion, city }: {
-  city: StartingCity;
+export function QuestSearch({ onActiveChange, onBrowse, category, expansion, onCategory, onExpansion, profile }: {
+  profile: QuestProfile;
   onActiveChange: (active: boolean) => void;
   onBrowse: (target: QuestBrowseTarget) => void;
   category: string;
@@ -47,7 +48,7 @@ export function QuestSearch({ onActiveChange, onBrowse, category, expansion, onC
   const [filtersOpen, setFiltersOpen] = useState(false);
   const filtersId = useId();
   const hideCompleted = useIncompleteOnly();
-  const [limit, setLimit] = useState(pageSize);
+  const [limits, setLimits] = useState<Partial<Record<QuestSearchGroupId, number>>>({});
   const [index, setIndex] = useState<Awaited<ReturnType<typeof loadSearch>> | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -62,7 +63,7 @@ export function QuestSearch({ onActiveChange, onBrowse, category, expansion, onC
   useEffect(() => {
     if (index) return;
     let active = true;
-    loadSearch(city).then(
+    loadSearch(profile).then(
       (loaded) => {
         if (active) {
           setIndex(loaded);
@@ -72,31 +73,33 @@ export function QuestSearch({ onActiveChange, onBrowse, category, expansion, onC
       () => { if (active) setFailed(true); },
     );
     return () => { active = false; };
-  }, [index, attempt, city]);
+  }, [index, attempt, profile]);
 
   const options = useMemo(() => index?.options(details, { ...filters, expansion }), [index, details, filters, expansion]);
   const results = useMemo(() => {
     if (!hasCriteria || !index) return [];
-    return index.search(deferredQuery, {
+    return index.searchGrouped(deferredQuery, {
       ...filters,
       ...(searchFilteredSelection ? { category } : {}),
       expansion,
     }, completed, details, hideCompleted);
   }, [index, deferredQuery, filters, completed, details, hasCriteria, searchFilteredSelection, category, expansion, hideCompleted]);
 
+  const resultCount = new Set(results.flatMap(({ quests }) => quests.map(({ rowId }) => rowId))).size;
+
   function setFilter(field: keyof QuestFilters, value: string) {
     setFilters((current) => ({
       ...current, [field]: value,
       ...(field === 'region' ? { zone: '' } : {}),
     }));
-    setLimit(pageSize);
+    setLimits({});
   }
 
   function clearSearch() {
     setQuery('');
     if (category !== 'msq') onExpansion('');
     setFilters({});
-    setLimit(pageSize);
+    setLimits({});
   }
 
   function renderFilter(field: 'patch' | 'unlock' | 'region' | 'zone') {
@@ -131,9 +134,9 @@ export function QuestSearch({ onActiveChange, onBrowse, category, expansion, onC
         <div className="journal-search-top">
           <label className="quest-search-label">
             Search quests
-            <input type="search" placeholder="Search by quest name" value={query} onChange={(event) => {
+            <input type="search" placeholder="Quest, NPC, zone, item, unlock, or duty" value={query} onChange={(event) => {
               setQuery(event.currentTarget.value);
-              setLimit(pageSize);
+              setLimits({});
             }} />
           </label>
           <div className="quest-filter-actions">
@@ -141,14 +144,14 @@ export function QuestSearch({ onActiveChange, onBrowse, category, expansion, onC
             <button type="button" className="quest-filter-scope" aria-pressed={searchFilteredSelection}
               onClick={() => {
                 setSearchFilteredSelection((current) => !current);
-                setLimit(pageSize);
+                setLimits({});
               }}>Filtered Search</button>
             <button type="button" className="quest-filter-clear"
               disabled={!hasFilters && !expansion}
               onClick={() => {
                 setFilters({});
                 onExpansion('');
-                setLimit(pageSize);
+                setLimits({});
               }}>Clear Filters</button>
           </div>
         </div>
@@ -169,7 +172,7 @@ export function QuestSearch({ onActiveChange, onBrowse, category, expansion, onC
                     onCategory(event.currentTarget.value);
                     onExpansion(event.currentTarget.value === 'msq' ? 'A Realm Reborn' : '');
                     setFilters((current) => ({ ...current, patch: '' }));
-                    setLimit(pageSize);
+                    setLimits({});
                   }}>
                     {journalCategories.map(([id, title]) => <option key={id} value={id}>{title}</option>)}
                   </select>
@@ -178,7 +181,7 @@ export function QuestSearch({ onActiveChange, onBrowse, category, expansion, onC
                   <select value={expansion} onChange={(event) => {
                     onExpansion(event.currentTarget.value);
                     setFilters((current) => ({ ...current, patch: '' }));
-                    setLimit(pageSize);
+                    setLimits({});
                   }}>
                     <option value="">All expansions</option>
                     {expansionOrder.map((name) => <option key={name}>{name}</option>)}
@@ -201,7 +204,9 @@ export function QuestSearch({ onActiveChange, onBrowse, category, expansion, onC
             {failed ? 'Quest search could not load.'
               : !index ? 'Loading quest search.'
               : deferredQuery !== query ? 'Updating results.'
-              : `${results.length} ${results.length === 1 ? 'quest' : 'quests'} found.`}
+              : !details && !detailsFailed ? 'Loading search details.'
+              : resultCount === 0 ? 'No quests found.'
+              : `${resultCount} ${resultCount === 1 ? 'quest' : 'quests'} found.`}
           </p>
           {hasCriteria && (
             <button type="button" className="quest-search-more" onClick={clearSearch}>Back to collection</button>
@@ -212,20 +217,26 @@ export function QuestSearch({ onActiveChange, onBrowse, category, expansion, onC
               setAttempt((current) => current + 1);
             }}>Retry search</button>
           )}
-          {hasCriteria && index && results.length > 0 && (
-            <>
-              <QuestList quests={results.slice(0, limit)} contextByRowId={index.labels}
-                browseLinksByRowId={index.browseLinks} onBrowse={(target) => {
-                  clearSearch();
-                  onBrowse(target);
-                }} />
-              {limit < results.length && (
-                <button type="button" className="quest-search-more" onClick={() => setLimit(limit + pageSize)}>
-                  Show {Math.min(pageSize, results.length - limit)} more
-                </button>
-              )}
-            </>
-          )}
+          {hasCriteria && detailsFailed && <p>Search details are unavailable. Some matches may be missing.</p>}
+          {hasCriteria && index && results.map(({ id, title, quests, matches }) => {
+            const limit = limits[id] ?? pageSize;
+            return (
+              <div className="quest-search-group" key={id}>
+                {title && <h3>{title} <span>({quests.length.toLocaleString()})</span></h3>}
+                <QuestList quests={quests.slice(0, limit)} contextByRowId={index.labels}
+                  matchesByRowId={matches} browseLinksByRowId={index.browseLinks} onBrowse={(target) => {
+                    clearSearch();
+                    onBrowse(target);
+                  }} />
+                {limit < quests.length && (
+                  <button type="button" className="quest-search-more"
+                    onClick={() => setLimits((current) => ({ ...current, [id]: limit + pageSize }))}>
+                    Show {Math.min(pageSize, quests.length - limit)} more{title ? ` in ${title.toLowerCase()}` : ''}
+                  </button>
+                )}
+              </div>
+            );
+          })}
         </section>
       )}
     </>

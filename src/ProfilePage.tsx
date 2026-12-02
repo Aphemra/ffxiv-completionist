@@ -6,6 +6,7 @@ import {
 import { useQuestProgress } from './QuestProgress';
 import { loadQuestIndex } from './questCatalog';
 import { questCompletionCounts } from './questIndex';
+import { questProfileKey } from './startingRoute';
 import { dataCentersByRegion, normalizeHomeWorld, worldsForDataCenter } from './worlds';
 
 function profileDraft(profile: CharacterProfile): CharacterProfile {
@@ -30,21 +31,22 @@ export function ProfilePage({ profile, onSave }: {
     const timeout = window.setTimeout(() => setSaveToast(undefined), 3500);
     return () => window.clearTimeout(timeout);
   }, [saveToast]);
-  const city = profile.startingCity;
+  const { startingCity, startingClass, initialGrandCompany } = profile;
+  const scopeKey = questProfileKey(profile);
   const [catalog, setCatalog] = useState<{
-    city: CharacterProfile['startingCity'];
+    key: string;
     index: Awaited<ReturnType<typeof loadQuestIndex>>;
   }>();
   useEffect(() => {
     let active = true;
-    void loadQuestIndex(city || undefined).then((index) => {
-      if (active) setCatalog({ city, index });
+    void loadQuestIndex({ startingCity, startingClass, initialGrandCompany }).then((index) => {
+      if (active) setCatalog({ key: scopeKey, index });
     }, () => {
       if (active) setCatalog(undefined);
     });
     return () => { active = false; };
-  }, [city]);
-  const savedCount = catalog?.city === city
+  }, [scopeKey, startingCity, startingClass, initialGrandCompany]);
+  const savedCount = catalog?.key === scopeKey
     ? questCompletionCounts(catalog.index.questsById.values(), completed).done.toLocaleString()
     : '—';
 
