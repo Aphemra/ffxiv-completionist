@@ -1,9 +1,10 @@
 import { Suspense, use, useId, useState, type ReactNode } from 'react';
 import { QuestList } from './QuestList';
 import { loadQuestCategory } from './questCatalog';
-import type { IndexedCollection, QuestListRow } from './questIndex';
+import { questCompletionCounts, type IndexedCollection, type QuestListRow } from './questIndex';
 import { journalCategories, type QuestBrowseTarget } from './questSearchIndex';
 import { useQuestProgress } from './QuestProgress';
+import type { StartingCity } from './characterProfile';
 
 interface QuestGroup {
   id: string;
@@ -50,8 +51,8 @@ function JournalGroup({ title, eyebrow, description, quests, initialOpen, nested
   const [visited, setVisited] = useState(initialOpen);
   const id = useId();
   const { completed } = useQuestProgress();
-  const done = quests.filter(({ rowId }) => completed.has(rowId)).length;
-  const complete = quests.length > 0 && done === quests.length;
+  const { done, total } = questCompletionCounts(quests, completed);
+  const complete = total > 0 && done === total;
   const Heading = nested ? 'h3' : 'h2';
 
   return (
@@ -68,7 +69,7 @@ function JournalGroup({ title, eyebrow, description, quests, initialOpen, nested
             {description && <span className="journal-group-description">{description}</span>}
           </span>
           <span className="journal-group-status">
-            <span className="quest-progress-count">{done} of {quests.length} complete</span>
+            {total > 0 && <span className="quest-progress-count">{done} of {total} complete</span>}
           </span>
           <span className="journal-group-indicators">
             {complete && <span className="journal-complete-badge">Completed</span>}
@@ -113,12 +114,13 @@ function CollectionQuests({ collection, selection }: {
   );
 }
 
-function CategoryCollections({ category, expansion, initialSelection }: {
+function CategoryCollections({ category, expansion, initialSelection, city }: {
+  city: StartingCity;
   category: string;
   expansion: string;
   initialSelection?: QuestBrowseTarget;
 }) {
-  const { collectionsById } = use(loadQuestCategory(category));
+  const { collectionsById } = use(loadQuestCategory(category, city));
   const collections = [...collectionsById.values()]
     .filter((entry) => category !== 'msq' || !expansion || (entry.expansion ?? 'A Realm Reborn') === expansion)
     .sort((a, b) => category === 'msq'
@@ -131,7 +133,8 @@ function CategoryCollections({ category, expansion, initialSelection }: {
   )) : <p>No collections are available for this selection.</p>;
 }
 
-export function JournalCollections({ category, expansion, initialSelection }: {
+export function JournalCollections({ category, expansion, initialSelection, city }: {
+  city: StartingCity;
   category: string;
   expansion: string;
   initialSelection?: QuestBrowseTarget;
@@ -139,7 +142,7 @@ export function JournalCollections({ category, expansion, initialSelection }: {
   return (
     <section className="journal-browser" aria-label="Quest collections">
       <Suspense fallback={<p role="status">Loading collections.</p>}>
-        <CategoryCollections key={category} category={category} expansion={expansion}
+        <CategoryCollections key={category} category={category} expansion={expansion} city={city}
           initialSelection={initialSelection?.category === category ? initialSelection : undefined} />
       </Suspense>
     </section>

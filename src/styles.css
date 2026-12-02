@@ -21,6 +21,7 @@
 
 body {
   margin: 0;
+  min-block-size: 100dvh;
   background: radial-gradient(ellipse at 50% 0, #26231f 0, #101216 42rem);
 }
 
@@ -435,10 +436,20 @@ input[type="search"], select {
   background: #252932;
 }
 
-.journal-quest-card[data-completed="true"] {
+.journal-quest-card[data-completed="true"],
+.journal-quest-card[data-repeatable="true"] {
   grid-template-columns: 1.4rem minmax(0, 1fr) auto;
+}
+
+.journal-quest-card[data-completed="true"] {
   border-color: rgb(216 170 61 / 40%);
   background: linear-gradient(105deg, var(--accent-wash), transparent 70%), var(--raised);
+}
+
+.quest-repeatable-badge {
+  border-color: var(--line);
+  background: var(--surface);
+  color: var(--muted);
 }
 
 .journal-quest-card[data-completed="true"]:hover,
@@ -691,4 +702,176 @@ input[type="search"], select {
     top: 0.65rem;
     z-index: 4;
   }
+}
+
+.app-content { margin-inline-start: 4.75rem; }
+
+.app-sidebar {
+  position: fixed;
+  inset: 0 auto 0 0;
+  z-index: 10;
+  width: 4.75rem;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  overflow: hidden auto;
+  background: #15191f;
+  border-inline-end: 1px solid var(--line);
+  box-shadow: 0.35rem 0 1.25rem #0003;
+}
+
+.app-sidebar[data-expanded="true"] { width: min(17rem, 85vw); box-shadow: 0.75rem 0 2rem #0007; }
+
+.app-brand, .app-sidebar-link {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-inline-size: 0;
+  min-block-size: 3.5rem;
+}
+
+.app-brand {
+  padding: 0.6rem;
+  min-block-size: 3.6rem;
+  border-block-end: 1px solid var(--line);
+}
+
+.app-brand-mark {
+  flex: 0 0 3.45rem;
+  text-align: center;
+  color: var(--brass);
+  font: 750 1.45rem var(--serif);
+}
+
+.app-sidebar-copy {
+  min-inline-size: 0;
+  opacity: 0;
+  transform: translateX(-0.35rem);
+  white-space: nowrap;
+}
+
+.app-sidebar[data-expanded="true"] .app-sidebar-copy { opacity: 1; transform: translateX(0); }
+.app-brand strong { font: 700 1.1rem var(--serif); }
+
+.app-sidebar-nav { display: grid; gap: 0.4rem; padding: 0.7rem 0.55rem; }
+
+.app-sidebar-link {
+  padding: 0 0.45rem;
+  border: 1px solid transparent;
+  border-radius: 0.55rem;
+  background: transparent;
+  color: var(--muted);
+  text-align: start;
+  text-decoration: none;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.app-sidebar-link[aria-current="page"] { color: var(--brass); border-color: #655237; background: var(--accent-wash); }
+.app-sidebar-link:hover:not(:disabled) { color: var(--brass); background: var(--raised); }
+.app-sidebar-link:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.app-sidebar-link:disabled { opacity: 0.52; cursor: default; }
+
+.app-sidebar-icon { display: grid; place-items: center; flex: 0 0 2.6rem; }
+.app-sidebar-icon svg { inline-size: 1.3rem; block-size: 1.3rem; }
+.app-sidebar-copy small { display: block; margin-block-start: 0.16rem; color: var(--muted); font-weight: 450; }
+.app-sidebar-profile { margin: auto 0.55rem 0.7rem; }
+.app-sidebar-profile .app-sidebar-copy, .app-sidebar-copy small { overflow: hidden; text-overflow: ellipsis; }
+
+.profile-layout { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 1rem; align-items: start; }
+.profile-panel, .journal-setup {
+  min-width: 0;
+  padding: 1.2rem;
+  border: 1px solid var(--line);
+  border-radius: 0.8rem;
+  background: var(--surface);
+  box-shadow: var(--shadow-panel);
+}
+
+.profile-panel h2, .journal-setup h2 { margin: 0 0 0.8rem; font: 700 1.3rem var(--serif); }
+.profile-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.8rem; }
+.profile-wide { grid-column: 1 / -1; }
+.profile-panel label { display: grid; gap: 0.35rem; color: var(--muted); font-size: 0.78rem; font-weight: 700; }
+.profile-panel > label { margin-block: 0.85rem; }
+.profile-panel :is(input, select, textarea), .quest-note {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: 0.55rem 0.65rem;
+  border: 1px solid var(--line);
+  border-radius: 0.4rem;
+  background: #14171c;
+  color: #eeece5;
+  font: inherit;
+}
+
+.profile-panel textarea, .quest-note { resize: vertical; }
+.profile-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.profile-actions button, .profile-reset button, .journal-setup a {
+  padding: 0.5rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 0.4rem;
+  background: var(--raised);
+  color: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.profile-actions button:hover:not(:disabled), .profile-reset button:hover { background: #303741; }
+.profile-actions button:disabled { opacity: 0.5; cursor: default; }
+.profile-actions .profile-primary, .journal-setup a { color: var(--brass); border-color: #655237; background: var(--accent-wash); }
+.profile-toast-region {
+  position: fixed;
+  z-index: 15;
+  inset-block-start: 0.85rem;
+  inset-inline: 0;
+  display: grid;
+  justify-items: center;
+  pointer-events: none;
+}
+
+.profile-toast {
+  margin: 0;
+  padding: 0.65rem 1rem;
+  border: 1px solid #655237;
+  border-radius: 0.55rem;
+  background: var(--surface);
+  color: var(--brass);
+  box-shadow: var(--shadow-panel);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .profile-toast { animation: profile-toast-enter 220ms ease-out; }
+}
+
+@keyframes profile-toast-enter {
+  from { transform: translateY(calc(-100% - 0.85rem)); }
+}
+.profile-clipboard { display: grid; gap: 0.7rem; padding: 0.55rem 0.2rem 0.2rem; }
+.profile-reset { margin-block-start: 1rem; padding-block-start: 1rem; border-block-start: 1px solid var(--line); }
+.profile-reset .profile-danger, .profile-error { color: #f0a0a0; }
+.profile-feedback { margin-block-start: 0.8rem; font-size: 0.88rem; }
+.journal-setup { border-color: #655237; }
+.journal-setup p { color: var(--muted); }
+.journal-setup a { display: inline-block; text-decoration: none; }
+.quest-note { font-size: 0.85rem; }
+
+@media (max-width: 58rem) {
+  .profile-layout { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 34rem) {
+  .app-content { margin-inline-start: 3.5rem; }
+  .app-sidebar { width: 3.5rem; }
+  .app-brand-mark { flex-basis: 2.25rem; font-size: 1.15rem; }
+  .app-sidebar-link { padding-inline: 0.25rem; }
+  .app-sidebar-icon { flex-basis: 1.8rem; }
+  .profile-form { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .app-sidebar { transition: width 180ms ease, box-shadow 180ms ease; }
+  .app-sidebar-copy { transition: opacity 150ms ease, transform 180ms ease; }
 }

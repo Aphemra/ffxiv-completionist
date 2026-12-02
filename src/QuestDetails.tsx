@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import detailsUrl from './data/quests/details.json?url';
 import type { QuestListRow } from './QuestList';
+import { useQuestProgress } from './QuestProgress';
 
 interface RewardItem {
   itemId: string;
@@ -138,6 +139,7 @@ function ItemRewards({ title, items, unlocks }: {
 }
 
 export function QuestDetailsProvider({ children }: { children: ReactNode }) {
+  const { notes, setNote } = useQuestProgress();
   const [index, setIndex] = useState<DetailsIndex | null>(null);
   const [failed, setFailed] = useState(false);
   const [selection, setSelection] = useState<{ quest: QuestListRow } | null>(null);
@@ -230,6 +232,11 @@ export function QuestDetailsProvider({ children }: { children: ReactNode }) {
             )}
             <ItemRewards title="Guaranteed items" items={items} unlocks={unlocks} />
             <ItemRewards title="Choose one reward" items={choices} unlocks={unlocks} />
+            <section>
+              <h3><label htmlFor="quest-note">Quest notes</label></h3>
+              <textarea id="quest-note" className="quest-note" rows={3} value={notes[quest.rowId] ?? ''}
+                onChange={(event) => setNote(quest.rowId, event.currentTarget.value)} />
+            </section>
           </>
         )}
       </dialog>

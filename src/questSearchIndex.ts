@@ -1,4 +1,4 @@
-import type { buildQuestIndex } from './questIndex.js';
+import { isQuestCompleted, questCompletionCounts, type buildQuestIndex } from './questIndex.js';
 import { questStartingRegion } from './questRegions.js';
 
 export const expansionOrder = [
@@ -140,7 +140,7 @@ export function buildQuestSearch(index: ReturnType<typeof buildQuestIndex>) {
     return entries.flatMap((entry) => {
       const { quest, name } = entry;
       if (!terms.every((term) => name.includes(term))) return [];
-      if (hideCompleted && completed?.has(quest.rowId)) return [];
+      if (hideCompleted && completed && isQuestCompleted(quest, completed)) return [];
       const values = filterValues(entry, details);
       for (const field of ['category', 'expansion', 'patch', 'region', 'zone', 'unlock'] as const) {
         if (filters[field] && !values[field].includes(filters[field])) return [];
@@ -149,5 +149,9 @@ export function buildQuestSearch(index: ReturnType<typeof buildQuestIndex>) {
     }).sort((a, b) => a.level - b.level || a.name.localeCompare(b.name) || a.rowId - b.rowId);
   }
 
-  return { search, labels, options, browseLinks };
+  function completionCounts(completed: ReadonlySet<number>) {
+    return questCompletionCounts(index.questsById.values(), completed);
+  }
+
+  return { search, labels, options, browseLinks, completionCounts };
 }

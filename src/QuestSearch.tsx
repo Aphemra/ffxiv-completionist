@@ -7,6 +7,7 @@ import { ShowCompletedToggle, useIncompleteOnly } from './QuestBrowseProgress';
 import { patchTitle } from './patchTitles';
 import { buildQuestSearch, expansionOrder, journalCategories, normalizeQuestSearch, questFilterFields, type QuestFilters } from './questSearchIndex';
 import type { QuestBrowseTarget } from './questSearchIndex';
+import type { StartingCity } from './characterProfile';
 
 const specialLabels: Record<string, string> = {
   msq: 'Main scenario', side: 'Side quests', 'side-stories': 'Side stories',
@@ -18,17 +19,21 @@ function optionLabel(value: string) {
 }
 
 const pageSize = 25;
-let pendingSearch: Promise<ReturnType<typeof buildQuestSearch>> | undefined;
+const searchesByCity = new Map<StartingCity, Promise<ReturnType<typeof buildQuestSearch>>>();
 
-function loadSearch() {
-  pendingSearch ??= loadQuestIndex().then(buildQuestSearch).catch((error) => {
-    pendingSearch = undefined;
+function loadSearch(city: StartingCity) {
+  const existing = searchesByCity.get(city);
+  if (existing) return existing;
+  const pending = loadQuestIndex(city).then(buildQuestSearch).catch((error) => {
+    searchesByCity.delete(city);
     throw error;
   });
-  return pendingSearch;
+  searchesByCity.set(city, pending);
+  return pending;
 }
 
-export function QuestSearch({ onActiveChange, onBrowse, category, expansion, onCategory, onExpansion }: {
+export function QuestSearch({ onActiveChange, onBrowse, category, expansion, onCategory, onExpansion, city }: {
+  city: StartingCity;
   onActiveChange: (active: boolean) => void;
   onBrowse: (target: QuestBrowseTarget) => void;
   category: string;
@@ -57,7 +62,7 @@ export function QuestSearch({ onActiveChange, onBrowse, category, expansion, onC
   useEffect(() => {
     if (index) return;
     let active = true;
-    loadSearch().then(
+    loadSearch(city).then(
       (loaded) => {
         if (active) {
           setIndex(loaded);
@@ -67,7 +72,7 @@ export function QuestSearch({ onActiveChange, onBrowse, category, expansion, onC
       () => { if (active) setFailed(true); },
     );
     return () => { active = false; };
-  }, [index, attempt]);
+  }, [index, attempt, city]);
 
   const options = useMemo(() => index?.options(details, { ...filters, expansion }), [index, details, filters, expansion]);
   const results = useMemo(() => {
@@ -110,8 +115,7 @@ export function QuestSearch({ onActiveChange, onBrowse, category, expansion, onC
     );
   }
 
-  const total = index?.labels.size;
-  const trackedCompletions = index ? [...completed].filter((rowId) => index.labels.has(rowId)).length : 0;
+  const counts = useMemo(() => index?.completionCounts(completed), [index, completed]);
 
   return (
     <>
@@ -119,8 +123,8 @@ export function QuestSearch({ onActiveChange, onBrowse, category, expansion, onC
         <p className="journal-eyebrow">Progression</p>
         <h1>Quest Journal</h1>
         <p className="journal-intro">Track quests across the main scenario, jobs, and side stories.</p>
-        {total !== undefined && (
-          <p className="journal-total">{trackedCompletions.toLocaleString()} / {total.toLocaleString()} quests complete</p>
+        {counts && (
+          <p className="journal-total">{counts.done.toLocaleString()} / {counts.total.toLocaleString()} quests complete</p>
         )}
       </header>
       <section className="journal-search" aria-label="Global quest search">

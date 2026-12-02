@@ -28,6 +28,25 @@ export interface IndexedCollection extends CollectionSnapshot {
   category: string;
 }
 
+export function isQuestTrackable(quest: QuestListRow) {
+  return quest.facets?.repeatable !== true;
+}
+
+export function isQuestCompleted(quest: QuestListRow, completed: ReadonlySet<number>) {
+  return isQuestTrackable(quest) && completed.has(quest.rowId);
+}
+
+export function questCompletionCounts(quests: Iterable<QuestListRow>, completed: ReadonlySet<number>) {
+  let total = 0;
+  let done = 0;
+  for (const quest of quests) {
+    if (!isQuestTrackable(quest)) continue;
+    total++;
+    if (completed.has(quest.rowId)) done++;
+  }
+  return { done, total };
+}
+
 export function buildQuestIndex(collections: readonly IndexedCollection[]) {
   const questsById = new Map<number, QuestListRow>();
   const collectionsById = new Map<string, IndexedCollection>();

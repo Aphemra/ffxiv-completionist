@@ -2,7 +2,7 @@ import { QuestRewardBadges, useQuestDetails } from './QuestDetails';
 import { useQuestProgress } from './QuestProgress';
 import { useIncompleteOnly } from './QuestBrowseProgress';
 
-import type { QuestListRow } from './questIndex';
+import { isQuestCompleted, isQuestTrackable, type QuestListRow } from './questIndex';
 import type { QuestBrowseLink, QuestBrowseTarget } from './questSearchIndex';
 
 export type { QuestListRow } from './questIndex';
@@ -20,7 +20,7 @@ export function QuestList({
   const { completed, setComplete } = useQuestProgress();
   const { open, index } = useQuestDetails();
   const incompleteOnly = useIncompleteOnly();
-  const visibleQuests = incompleteOnly ? quests.filter(({ rowId }) => !completed.has(rowId)) : quests;
+  const visibleQuests = incompleteOnly ? quests.filter((quest) => !isQuestCompleted(quest, completed)) : quests;
 
   return (
     <>
@@ -32,12 +32,13 @@ export function QuestList({
           const browseLinks = browseLinksByRowId?.get(rowId) ?? [];
           const context = contextByRowId?.get(rowId)?.split(' · ')
             .filter((part) => !browseLinks.some(({ label }) => label === part)).join(' · ');
-          const checked = completed.has(rowId);
+          const trackable = isQuestTrackable(quest);
+          const checked = isQuestCompleted(quest, completed);
           return (
-            <li className="journal-quest-card" key={rowId} data-completed={checked}>
-              <input className="quest-row-checkbox" type="checkbox" checked={checked}
+            <li className="journal-quest-card" key={rowId} data-completed={checked} data-repeatable={!trackable}>
+              {trackable ? <input className="quest-row-checkbox" type="checkbox" checked={checked}
                 aria-label={`Completion for ${name}`}
-                onChange={(event) => setComplete(rowId, event.currentTarget.checked)} />
+                onChange={(event) => setComplete(rowId, event.currentTarget.checked)} /> : <span aria-hidden="true" />}
               <div className="quest-row-content">
                 {onBrowse && browseLinks.length > 0 && (
                   <div className="quest-result-path" role="group" aria-label={`Browse collections for ${name}`}>
@@ -55,6 +56,7 @@ export function QuestList({
                 <QuestRewardBadges quest={quest} />
               </div>
               {checked && <span className="journal-complete-badge">Completed</span>}
+              {!trackable && <span className="journal-complete-badge quest-repeatable-badge">Repeatable</span>}
             </li>
           );
         })}

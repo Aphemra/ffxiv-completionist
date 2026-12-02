@@ -1,4 +1,7 @@
-import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { AppSidebar } from './AppSidebar';
+import { loadProfile, profileKey, type CharacterProfile, type StartingCity } from './characterProfile';
+import { ProfilePage } from './ProfilePage';
 import { JournalCollections } from './JournalCollections';
 import { QuestBrowseProgress } from './QuestBrowseProgress';
 import { QuestDetailsProvider } from './QuestDetails';
@@ -8,6 +11,62 @@ import type { QuestBrowseTarget } from './questSearchIndex';
 import { msqIndex } from './questCatalog';
 
 export function App() {
+  const [profile, setProfile] = useState(loadProfile);
+  const [onProfile, setOnProfile] = useState(() => typeof window !== 'undefined' && window.location.hash === '#/profile');
+
+  useEffect(() => {
+    function navigate() {
+      setOnProfile(window.location.hash === '#/profile');
+      window.scrollTo(0, 0);
+    }
+    function sync(event: StorageEvent) {
+      if (event.key === profileKey || event.key === null) setProfile(loadProfile());
+    }
+    window.addEventListener('hashchange', navigate);
+    window.addEventListener('storage', sync);
+    return () => {
+      window.removeEventListener('hashchange', navigate);
+      window.removeEventListener('storage', sync);
+    };
+  }, []);
+
+  function saveProfile(next: CharacterProfile, updateProgress?: () => void) {
+    const storage = window.localStorage;
+    const previous = storage.getItem(profileKey);
+    storage.setItem(profileKey, JSON.stringify(next));
+    try {
+      updateProgress?.();
+    } catch (error) {
+      if (previous === null) storage.removeItem(profileKey);
+      else storage.setItem(profileKey, previous);
+      throw error;
+    }
+    setProfile(next);
+  }
+
+  return (
+    <QuestProgressProvider>
+      <AppSidebar profile={profile} onProfile={onProfile} />
+      <div className="app-content">
+        {onProfile ? <ProfilePage profile={profile} onSave={saveProfile} />
+          : profile.startingCity ? <QuestJournal key={profile.startingCity} city={profile.startingCity} />
+            : <main className="journal-shell">
+              <header className="journal-heading">
+                <p className="journal-eyebrow">Progression</p>
+                <h1>Quest Journal</h1>
+              </header>
+              <section className="journal-setup">
+                <h2>Configure your profile to use the Quest Journal</h2>
+                <p>Save your starting city to unlock browsing and search for your ARR route.</p>
+                <a href="#/profile">Configure Profile</a>
+              </section>
+            </main>}
+      </div>
+    </QuestProgressProvider>
+  );
+}
+
+function QuestJournal({ city }: { city: StartingCity }) {
   const [searchActive, setSearchActive] = useState(false);
   const [category, setCategory] = useState('msq');
   const [expansion, setExpansion] = useState('A Realm Reborn');
@@ -38,19 +97,17 @@ export function App() {
   }
 
   return (
-    <QuestProgressProvider>
-      <QuestDetailsProvider>
+    <QuestDetailsProvider>
         <main className="journal-shell" data-search-active={searchActive}>
           <QuestBrowseProgress>
-            <QuestSearch onActiveChange={updateSearch} onBrowse={browseFromSearch}
+            <QuestSearch city={city} onActiveChange={updateSearch} onBrowse={browseFromSearch}
               category={category} expansion={expansion} onCategory={setCategory} onExpansion={setExpansion} />
             <div hidden={searchActive}>
               <JournalCollections key={navigation?.revision ?? 0} initialSelection={navigation?.target}
-                category={category} expansion={expansion} />
+                category={category} expansion={expansion} city={city} />
             </div>
           </QuestBrowseProgress>
         </main>
-      </QuestDetailsProvider>
-    </QuestProgressProvider>
+    </QuestDetailsProvider>
   );
 }

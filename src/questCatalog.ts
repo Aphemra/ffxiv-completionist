@@ -1,6 +1,8 @@
 import { buildQuestIndex, type CollectionSnapshot } from './questIndex';
 import { patchTitle } from './patchTitles';
 import msqLevelBands from './data/quests/msq-level-bands.json';
+import type { StartingCity } from './characterProfile';
+import { scopeStartingRoute } from './startingRoute';
 
 const levelBandsByPatch: Partial<Record<string, CollectionSnapshot['questlines']>> = msqLevelBands;
 
@@ -24,8 +26,17 @@ export const msqIndex = buildQuestIndex(Object.values(msqSnapshots).map((snapsho
 
 const categoryIndexes = new Map<string, Promise<ReturnType<typeof buildQuestIndex>>>();
 
-export function loadQuestCategory(category: string) {
-  if (category === 'msq') return indexedMsq;
+export function loadQuestCategory(category: string, city?: StartingCity) {
+  if (category === 'msq') {
+    if (!city) return unscopedMsq;
+    let scoped = msqByCity.get(city);
+    if (!scoped) {
+      scoped = Promise.resolve(buildQuestIndex([...msqIndex.collectionsById.values()]
+        .map((collection) => scopeStartingRoute(collection, city))));
+      msqByCity.set(city, scoped);
+    }
+    return scoped;
+  }
   const existing = categoryIndexes.get(category);
   if (existing) return existing;
 
@@ -42,10 +53,11 @@ export function loadQuestCategory(category: string) {
   return pending;
 }
 
-const indexedMsq = Promise.resolve(msqIndex);
+const msqByCity = new Map<StartingCity, Promise<typeof msqIndex>>();
+const unscopedMsq = Promise.resolve(msqIndex);
 
-export async function loadQuestIndex() {
+export async function loadQuestIndex(city?: StartingCity) {
   const categories = new Set(Object.keys(otherSnapshots).map((path) => path.split('/')[3]));
-  const indexes = await Promise.all([...categories].map(loadQuestCategory));
-  return buildQuestIndex([msqIndex, ...indexes].flatMap((index) => [...index.collectionsById.values()]));
+  const indexes = await Promise.all(['msq', ...categories].map((category) => loadQuestCategory(category, city)));
+  return buildQuestIndex(indexes.flatMap((index) => [...index.collectionsById.values()]));
 }
