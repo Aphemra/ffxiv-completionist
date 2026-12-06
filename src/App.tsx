@@ -77,7 +77,7 @@ export function App() {
 function QuestJournal({ profile }: { profile: QuestProfile }) {
   const [searchActive, setSearchActive] = useState(false);
   const [category, setCategory] = useState('msq');
-  const [expansion, setExpansion] = useState('A Realm Reborn');
+  const [expansion, setExpansion] = useState('');
   const [navigation, setNavigation] = useState<{ target: QuestBrowseTarget; revision: number }>();
   const browseScroll = useRef<number | null>(null);
 

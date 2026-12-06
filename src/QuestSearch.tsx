@@ -170,7 +170,7 @@ export function QuestSearch({ onActiveChange, onBrowse, category, expansion, onC
                 <label>Category
                   <select value={category} onChange={(event) => {
                     onCategory(event.currentTarget.value);
-                    onExpansion(event.currentTarget.value === 'msq' ? 'A Realm Reborn' : '');
+                    onExpansion('');
                     setFilters((current) => ({ ...current, patch: '' }));
                     setLimits({});
                   }}>
