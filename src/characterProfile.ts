@@ -1,3 +1,5 @@
+import { isCollectionKey } from './collections/storage';
+
 export const startingClasses = {
   Gridania: ['Archer', 'Conjurer', 'Lancer'],
   'Limsa Lominsa': ['Arcanist', 'Marauder'],
@@ -27,6 +29,7 @@ export interface ProfileSave {
   format: 'ffxiv-completionist:2';
   profile: CharacterProfile;
   completed: number[];
+  collected?: string[];
   notes: Record<string, string>;
 }
 
@@ -60,6 +63,7 @@ export function parseSave(source: string): ProfileSave {
   const value: unknown = JSON.parse(source);
   if (!isRecord(value) || value.format !== 'ffxiv-completionist:2'
     || !Array.isArray(value.completed) || !value.completed.every((id) => Number.isSafeInteger(id) && id > 0)
+    || (value.collected !== undefined && (!Array.isArray(value.collected) || !value.collected.every(isCollectionKey)))
     || !isRecord(value.notes) || !Object.entries(value.notes).every(([id, note]) =>
       Number.isSafeInteger(Number(id)) && Number(id) > 0 && String(Number(id)) === id && typeof note === 'string')) {
     throw new Error('Choose a valid 2.0 save file.');
@@ -68,6 +72,7 @@ export function parseSave(source: string): ProfileSave {
     format: value.format,
     profile: parseProfile(value.profile),
     completed: [...new Set<number>(value.completed)],
+    ...(Array.isArray(value.collected) && { collected: [...new Set<string>(value.collected)] }),
     notes: value.notes as Record<string, string>,
   };
 }

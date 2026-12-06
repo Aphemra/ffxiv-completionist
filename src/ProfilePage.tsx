@@ -3,6 +3,7 @@ import {
   grandCompanies, isStartingCity, parseProfile, parseSave, startingClasses,
   type CharacterProfile, type ProfileSave,
 } from './characterProfile';
+import { importCollected, readCollected } from './collections/storage';
 import { useQuestProgress } from './QuestProgress';
 import { loadQuestIndex } from './questCatalog';
 import { questCompletionCounts } from './questIndex';
@@ -81,12 +82,14 @@ export function ProfilePage({ profile, onSave }: {
   }
 
   function exportData() {
-    const save: ProfileSave = { format: 'ffxiv-completionist:2', profile, completed: [...completed], notes };
+    const save: ProfileSave = { format: 'ffxiv-completionist:2', profile, completed: [...completed], notes,
+      collected: [...readCollected(window.localStorage)].sort() };
     return JSON.stringify(save, null, 2);
   }
 
   async function copySave() {
-    const data = exportData();
+    let data: string;
+    try { data = exportData(); } catch { setError('Could not read browser storage to export this save.'); return; }
     setError('');
     try {
       await navigator.clipboard.writeText(data);
@@ -132,9 +135,9 @@ export function ProfilePage({ profile, onSave }: {
       const nextCompleted = new Set(merge ? [...completed, ...incoming.completed] : incoming.completed);
       const nextNotes = merge ? { ...incoming.notes, ...notes } : incoming.notes;
       if (!window.confirm(merge
-        ? 'Merge quest completions and notes? Your saved character profile and existing notes take priority. Unsaved edits will be discarded.'
-        : 'Replace your character profile, quest completions, and notes with this save? Unsaved edits will be discarded.')) return '';
-      onSave(next, () => replaceProgress(nextCompleted, nextNotes));
+        ? 'Merge quest and collection progress? Your saved character profile and existing notes take priority. Unsaved edits will be discarded.'
+        : 'Replace your character profile and the progress included in this save? Unsaved edits will be discarded.')) return '';
+      onSave(next, () => importCollected(window.localStorage, incoming.collected, merge, () => replaceProgress(nextCompleted, nextNotes)));
       setDraft(profileDraft(next));
       setSource('');
       return merge ? 'Progress merged.' : 'Save replaced.';
@@ -210,7 +213,7 @@ export function ProfilePage({ profile, onSave }: {
         <section className="profile-panel">
           <h2>Import/Export Data</h2>
           <div className="profile-actions">
-            <button type="button" onClick={downloadSave}>Download JSON</button>
+            <button type="button" onClick={() => run(() => { downloadSave(); return ''; })}>Download JSON</button>
           </div>
           <label>Upload JSON
             <input type="file" accept=".json,application/json" disabled={readingFile} onChange={(event) => {

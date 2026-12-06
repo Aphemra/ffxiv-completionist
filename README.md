@@ -122,3 +122,44 @@ Catalog discoveries identify tracked collections or suggest possible placement b
 Apply writes only the rebuilt snapshots shown by the approved plan. A missing expected row blocks its collection. A failed API request stops the entire plan before any write.
 
 Run the offline regression checks with `npm run test:data`. They exercise ARR starting-city routes and the patch review, failure, and retry workflow with isolated snapshots.
+
+## Collections
+
+Open **Collections** in the sidebar to track mounts, minions, orchestrion rolls, unlockable emotes, chocobo barding, fashion accessories, facewear styles, hairstyle manuals, and framer’s kits. Select a category or enable **All collections** to search across them. Select a thumbnail for details or use the card’s plus button to record ownership.
+
+Ownership uses the XIVAPI sheet and row ID, so equal row numbers in different catalogs stay independent. Profile JSON exports include collection progress. Merge combines unlocks, Replace uses the imported list, and older 2.0 saves without a collection list preserve existing unlocks.
+
+### Unlock conditions
+
+The collection detail view lists acquisition methods from [FFXIV Collect](https://ffxivcollect.com/). Each entry links to its source. The importer reads the public API and the frame listing, which supplies the methods omitted from frame API records. XIVAPI supplies the unlock item names, Market Board eligibility, and additional quest, duty, achievement, and recipe requirements. Search includes these fields. Event and season rewards can be historical.
+
+The import matches sheet IDs and names, uses item IDs for manuals and kits, and matches facewear by style name because the two databases number styles differently. Ranked kits use the full tier or rank and season. The four former spectacles accessories follow the [official patch 7.0 conversion notes](https://eu.finalfantasyxiv.com/lodestone/topics/detail/d7db61f938f9cea65e4c5cd261918edb036b3004/).
+
+Acquisition records are part of the same checked-in catalog. Both collection commands read current community data alongside the pinned game records. A changed result between check and apply requires a fresh review. The app reads the saved snapshot locally.
+
+### Refresh the catalog
+
+The app reads the checked-in English snapshot at `src/data/collections/catalog.json`. All sheets in a refresh use the same game version and schema. Mounts and minions use guide entries, facewear counts each style once across its colors, and hairstyles count each unlock manual once across character variants.
+
+```bash
+npm run data -- collections:check
+npm run data -- collections:apply
+```
+
+Review the added, removed, and changed entries in `collections-review.local` before applying. To check a specific release, pass its game version and schema to `collections:check`. Apply verifies the reviewed snapshot and local baseline before replacing the catalog.
+
+### Cache or bundle images
+
+The image component loads artwork as it approaches the viewport and stores viewed thumbnails in the browser’s Cache Storage when available. The cache key includes the XIVAPI version and asset path. New patch pins cause the browser to request fresh artwork even if the filename stays the same.
+
+```bash
+npm run data -- images:cache
+npm run data -- images:check
+npm run data -- images:vendor
+```
+
+- **images:cache** warms the Git-ignored `.xivapi-images/` folder. The Vite dev server automatically serves matching local files. Running it again reuses verified files at the same pin.
+- **images:check** downloads the pinned assets again, compares their SHA-256 hashes with the previous local copies, reports changed artwork, and refreshes the local cache. Run it after applying a catalog update to check for same-path changes.
+- **images:vendor** copies the selected artwork into `public/game-images/` and writes `src/data/images/vendor.json`. Commit both together for production to serve the images directly. Identical files share one content-hashed filename. A warmed cache allows this step to run offline.
+
+Each command accepts an optional category, for example `npm run data -- images:vendor mounts`. Available keys are `mounts`, `minions`, `music`, `emotes`, `barding`, `accessories`, `facewear`, `hairstyles`, and `kits`. With no category, the command processes the full catalog. Other modules can reuse `GameImage` and the image synchronizer with the same asset path and game version.

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AppSidebar } from './AppSidebar';
 import { loadProfile, profileKey, type CharacterProfile } from './characterProfile';
 import { ProfilePage } from './ProfilePage';
@@ -11,13 +11,19 @@ import type { QuestBrowseTarget } from './questSearchIndex';
 import { msqIndex } from './questCatalog';
 import { questProfileKey, type QuestProfile } from './startingRoute';
 
+const CollectionsPage = lazy(() => import('./collections/CollectionsPage'));
+function currentPage(): 'profile' | 'collections' | 'quests' {
+  const hash = typeof window === 'undefined' ? '' : window.location.hash;
+  return hash === '#/profile' ? 'profile' : hash === '#/collections' ? 'collections' : 'quests';
+}
+
 export function App() {
   const [profile, setProfile] = useState(loadProfile);
-  const [onProfile, setOnProfile] = useState(() => typeof window !== 'undefined' && window.location.hash === '#/profile');
+  const [page, setPage] = useState(currentPage);
 
   useEffect(() => {
     function navigate() {
-      setOnProfile(window.location.hash === '#/profile');
+      setPage(currentPage());
       window.scrollTo(0, 0);
     }
     function sync(event: StorageEvent) {
@@ -47,9 +53,10 @@ export function App() {
 
   return (
     <QuestProgressProvider>
-      <AppSidebar profile={profile} onProfile={onProfile} />
+      <AppSidebar profile={profile} page={page} />
       <div className="app-content">
-        {onProfile ? <ProfilePage profile={profile} onSave={saveProfile} />
+        {page === 'collections' ? <Suspense fallback={<main className="journal-shell" role="status">Loading collections…</main>}><CollectionsPage /></Suspense>
+          : page === 'profile' ? <ProfilePage profile={profile} onSave={saveProfile} />
           : profile.startingCity ? <QuestJournal key={questProfileKey(profile)} profile={profile} />
             : <main className="journal-shell">
               <header className="journal-heading">

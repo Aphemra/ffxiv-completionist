@@ -22,6 +22,11 @@ Commands:
   fetch:relic <slug>      Refresh one relic quest collection.
   fetch:society <slug>    Refresh one allied society quest collection.
   fetch:side-story <slug> Refresh one side-story quest collection.
+  collections:check [<version> <schema>]  Review all collectible sheets.
+  collections:apply  Save the reviewed collection snapshot.
+  images:check [category]   Compare pinned image bytes with the last local cache.
+  images:cache [category]   Download missing or updated assets into the local cache.
+  images:vendor [category]  Publish cached assets for direct use by the app.
   patch:check [<version> <schema>]  Review the latest or a specific XIVAPI snapshot.
   patch:apply [<version> <schema>]  Rebuild using reviewed or explicit pins.
 
@@ -41,6 +46,25 @@ const collectionCategory = collectionCommands.get(command);
 
 if (args.length === 0 || (args.length === 1 && ['-h', '--help'].includes(command))) {
   stdout.write(help);
+} else if (command === 'collections:check' || command === 'collections:apply' || ['images:cache', 'images:check', 'images:vendor'].includes(command)) {
+  try {
+    const { runCollectionPatch, readCatalog } = await import('./collectionCatalog.js');
+    if (command.startsWith('collections:')) {
+      if (!(args.length === 1 || (command === 'collections:check' && args.length === 3))) throw new Error('See data --help for collection commands.');
+      stdout.write(await runCollectionPatch(command === 'collections:apply', version ? { version, schema, language: 'en' } : undefined) + '\n');
+    } else {
+      const { synchronizeImages } = await import('./gameImages.js');
+      const catalog = await readCatalog();
+      const entries = catalog.entries.filter(e => !version || e.category === version);
+      if (args.length > 2 || !entries.length) throw new Error('Choose one of: ' + [...new Set(catalog.entries.map(e => e.category))].join(', '));
+      const assets = entries.map(e => ({ path: e.image, version: catalog.source.version }));
+      const mode = command === 'images:cache' ? 'cache' : command === 'images:check' ? 'check' : 'vendor';
+      stdout.write(await synchronizeImages(mode, assets) + '\n');
+    }
+  } catch (error) {
+    stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
+    process.exitCode = 1;
+  }
 } else if (command === 'patch:check' || command === 'patch:apply') {
   try {
     if (args.length !== 1 && (

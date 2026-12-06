@@ -359,7 +359,7 @@ test('a reviewed Bard rebuild survives an incomplete ARR batch and retries safel
   t.after(() => rm(sandbox, { recursive: true, force: true }));
 
   await mkdir(new URL('scripts/data/', sandbox), { recursive: true });
-  for (const filename of ['checkQuestPatch', 'questPatchReview', 'questCatalogDiff', 'questCurrentDiff', 'xivapiQuest',
+  for (const filename of ['checkQuestPatch', 'questPatchReview', 'questCatalogDiff', 'questCurrentDiff', 'xivapi', 'xivapiQuest',
     'fetchArrCollection', 'arrQuestGraph', 'fetchMsqCollection', 'msqDefinitions',
     'fetchQuestCollection', 'jobRoleDefinitions', 'classSideDefinitions', 'tradeQuestDefinitions', 'storyQuestDefinitions',
     'linkedQuestCollection']) {
