@@ -1,5 +1,6 @@
 import { Suspense, use, useId, useState, type ReactNode } from 'react';
 import { QuestList } from './QuestList';
+import { useIncompleteOnly } from './QuestBrowseProgress';
 import { loadQuestCategory } from './questCatalog';
 import { questCompletionCounts, type IndexedCollection, type QuestListRow } from './questIndex';
 import { journalCategories, type QuestBrowseTarget } from './questSearchIndex';
@@ -53,6 +54,9 @@ function JournalGroup({ title, eyebrow, description, quests, initialOpen, nested
   const { completed } = useQuestProgress();
   const { done, total } = questCompletionCounts(quests, completed);
   const complete = total > 0 && done === total;
+  const hideCompleted = useIncompleteOnly();
+  if (hideCompleted && complete) return null;
+
   const Heading = nested ? 'h3' : 'h2';
 
   return (
@@ -144,6 +148,7 @@ export function JournalCollections({ category, expansion, initialSelection, prof
       <Suspense fallback={<p role="status">Loading collections.</p>}>
         <CategoryCollections key={category} category={category} expansion={expansion} profile={profile}
           initialSelection={initialSelection?.category === category ? initialSelection : undefined} />
+        <p className="journal-all-hidden" role="status">All collections in this selection are complete. Select Show Completed to view them.</p>
       </Suspense>
     </section>
   );
